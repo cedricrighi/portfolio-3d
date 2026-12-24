@@ -20,6 +20,7 @@ import { settings, useSettings } from "../settings";
 import { halo } from "../world/Traffic";
 import { START } from "../world/layout";
 import { shared } from "../world/light";
+import { clamp } from "../world/noise";
 import { SEA_LEVEL, backOnTrack, footingAt, groundAt } from "../world/terrain";
 import CarModel from "./CarModel";
 import Tracks from "./Tracks";
@@ -35,11 +36,14 @@ const STEP = 1 / 60;
 const TOO_STEEP = 0.5;
 /** Terrain plus haut que ça devant la carrosserie : c'est une paroi (m). */
 const CLIFF = 0.5;
+/** Garde au sol, sous le plancher (m). */
+const CLEARANCE = 0.13;
 /** Rayon des coins de la carrosserie pour les chocs (m). */
 const ROUND = 0.22;
 /** Règle « la plus petite des deux valeurs » de Rapier, pour frottement et rebond. */
 const LOWEST = 1;
 const beam = new Vector3();
+const under = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 const quaternion = new Quaternion();
 
@@ -189,6 +193,18 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 			places,
 			STEP,
 		);
+		// Le bas de caisse et les pare-chocs ne rentrent pas dans une bosse.
+		let sunk = 0;
+		for (const ahead of [long * 0.94, 0, -long * 0.94])
+			for (const side of [wide * 0.8, -wide * 0.8]) {
+				const floor = frame.y + frame.pitch * ahead + frame.roll * side;
+				const over = heightAt(ahead, side) - floor - CLEARANCE;
+				if (over < CLIFF) sunk = Math.max(sunk, over);
+			}
+		if (sunk > 0) {
+			frame.y += Math.min(sunk * 0.3, 0.02);
+			frame.speed = Math.max(frame.speed, Math.min(frame.climb, 4));
+		}
 		if (landing > 0.8) state.impact = Math.max(state.impact, landing);
 		state.airborne = frame.air > 0.08;
 		if (!state.airborne) Object.assign(state.slope, frame.slope);
@@ -234,7 +250,11 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 		spin.current += (state.forward / wheels.radius) * delta;
 		hubs.current.forEach((hub, i) => {
 			if (!hub) return;
+			// La suspension est lissée, mais la roue ne passe jamais sous le sol.
 			hub.position.y = wheels.axle + p.wheels[i].value;
+			hub.getWorldPosition(under);
+			const floor = footingAt(under.x, under.z, under.y).y + wheels.radius;
+			hub.position.y += clamp(floor - under.y, 0, 0.16);
 			if (i < 2) hub.rotation.y = -state.wheelAngle;
 		});
 		for (const wheel of spinners.current)

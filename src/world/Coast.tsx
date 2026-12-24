@@ -631,7 +631,7 @@ function Rocks({ fineness }: { fineness: Fineness }) {
 			))}
 			<RigidBody type="fixed" colliders={false}>
 				{rocks
-					.filter(({ size, y }) => size > 0.7 && y > 0)
+					.filter(({ size, y }) => size > 0.45 && y > 0)
 					.map(({ x, y, z, size }) => (
 						<CylinderCollider
 							key={`${x}${z}`}

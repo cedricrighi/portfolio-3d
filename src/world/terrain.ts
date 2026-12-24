@@ -413,10 +413,10 @@ export interface Footing {
 export const SHOULDER = 1.2;
 
 /**
- * Ce qu'il y a sous un point, vu depuis une altitude donnée : le tablier du pont
+ * Le sol tel qu'il est calculé, vu depuis une altitude donnée : le tablier du pont
  * quand on roule dessus, le sol du tunnel quand on est dedans.
  */
-export function footingAt(x: number, z: number, from: number): Footing {
+function plannedFooting(x: number, z: number, from: number): Footing {
 	const road = roadAt(x, z);
 	const ground = terrainAt(x, z);
 	// Dans le tunnel, le trottoir compte aussi : au-dessus, c'est la montagne.
@@ -454,6 +454,25 @@ export function footingAt(x: number, z: number, from: number): Footing {
 		y: ground,
 		surface: inland < 9.5 || (ground < 0.1 && inland < 14) ? "sand" : "grass",
 	};
+}
+
+type DrawnGround = (x: number, z: number, below: number) => number;
+let drawnGround: DrawnGround | null = null;
+/** Donné par decks.ts une fois le décor en place. */
+export const setDrawnGround = (read: DrawnGround | null) => {
+	drawnGround = read;
+};
+
+/** Ce qu'il y a sous un point : la plus haute surface dessinée à portée de roue. */
+export function footingAt(x: number, z: number, from: number): Footing {
+	const planned = plannedFooting(x, z, from);
+	if (!drawnGround) return planned;
+	const drawn = drawnGround(x, z, Math.max(from, planned.y) + 0.45);
+	if (drawn < planned.y - 0.5) return planned;
+	// Le relief peut dépasser d'une dalle : c'est lui qu'on voit alors.
+	const ground = terrainAt(x, z);
+	const visible = ground < from + 0.6 ? Math.max(drawn, ground) : drawn;
+	return { y: visible, surface: planned.surface };
 }
 
 export const SEA_LEVEL = -0.9;

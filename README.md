@@ -39,6 +39,7 @@ L'adresse « Network » s'ouvre sur un téléphone connecté au même wifi.
 | Les matières du sol | `src/world/surfaces.ts` |
 | Les habitacles | `src/car/Cockpit.tsx` |
 | Les suspensions et le contact au sol | `src/car/chassis.ts` |
+| Le relevé du sol dessiné, que lisent les roues | `src/world/decks.ts` |
 | Les chocs contre les murs | `src/car/bodywork.ts` |
 | Le banc d'essai des performances (adresse terminée par `?mesure`) | `src/world/Measure.tsx` |
 | Le son | `src/sound/engine.ts` |

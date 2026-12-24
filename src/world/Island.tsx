@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { Group } from "three";
 import type { Garage } from "../car/cars";
 import type { SecretId } from "../secrets";
@@ -19,7 +19,9 @@ import Traffic from "./Traffic";
 import Trees from "./Trees";
 import { VILLAGE_CARS } from "./Village";
 import Works from "./Works";
+import { surveyGround } from "./decks";
 import type { Fineness } from "./surfaces";
+import { setDrawnGround } from "./terrain";
 
 interface IslandProps {
 	garage: Garage;
@@ -44,8 +46,13 @@ export default function Island({
 	distance,
 }: IslandProps) {
 	const { life } = useSettings();
+	const root = useRef<Group>(null);
+	useEffect(() => {
+		if (root.current) surveyGround(root.current);
+		return () => setDrawnGround(null);
+	}, []);
 	return (
-		<>
+		<group ref={root}>
 			<Sky />
 			<Sea />
 			<Ground fineness={fineness} />
@@ -63,6 +70,6 @@ export default function Island({
 			<Trees leafy={fineness > 1} share={plants} distance={distance} />
 			<Cones />
 			<Secrets car={car} found={found} onFind={onFind} />
-		</>
+		</group>
 	);
 }

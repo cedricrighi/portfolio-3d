@@ -11,12 +11,14 @@ interface Voice {
 	rough: number;
 	/** Fréquence maximale laissée passer, à fond. */
 	bright: number;
+	/** Pétarade de la boîte à double embrayage au passage de rapport, de 0 à 1. */
+	burp: number;
 }
 
 const VOICES: Record<CarId, Voice> = {
-	polo: { pitch: 0.8, rough: 0.5, bright: 1900 },
-	golf: { pitch: 1, rough: 0.22, bright: 2300 },
-	leon: { pitch: 1.12, rough: 0.3, bright: 3300 },
+	polo: { pitch: 0.8, rough: 0.5, bright: 1900, burp: 0 },
+	golf: { pitch: 1, rough: 0.22, bright: 2300, burp: 0.72 },
+	leon: { pitch: 1.12, rough: 0.3, bright: 3300, burp: 0.5 },
 };
 
 const LOOP_RPM = 3000;
@@ -27,6 +29,8 @@ export interface Drive {
 	rpm: number;
 	/** Passage de rapport en cours : le moteur est relâché. */
 	shifting: boolean;
+	/** 0 pour la marche arrière, puis 1, 2, 3… */
+	gear: number;
 	/** Glisse latérale, en m/s. */
 	slide: number;
 	paved: boolean;
@@ -67,6 +71,44 @@ function firingLoop(ctx: BaseAudioContext, rough: number) {
 		peak = Math.max(peak, Math.abs(data[i]));
 	}
 	for (let i = 0; i < length; i++) data[i] /= peak;
+	return buffer;
+}
+
+const BURP = 0.3;
+
+/**
+ * Le « prout » d'une boîte DSG : l'allumage est coupé un instant, et le mélange
+ * brûle dans l'échappement en bouffées serrées, de plus en plus graves.
+ */
+function burpSound(ctx: BaseAudioContext) {
+	const rate = ctx.sampleRate;
+	const buffer = ctx.createBuffer(1, Math.round(rate * BURP), rate);
+	const data = buffer.getChannelData(0);
+	let at = 0;
+	while (at < BURP * 0.8) {
+		const share = at / (BURP * 0.8);
+		const force = (1 - share) ** 0.7 * (0.75 + 0.25 * Math.random());
+		const start = Math.round(at * rate);
+		const [body, rasp] = [170 - 50 * share, 520 - 170 * share];
+		let hiss = 0;
+		for (let i = 0; i < rate * 0.03 && start + i < data.length; i++) {
+			const t = i / rate;
+			hiss += (Math.random() * 2 - 1 - hiss) * 0.35;
+			data[start + i] +=
+				force *
+				Math.min(1, t * 1400) *
+				(Math.exp(-t * 95) * Math.sin(2 * Math.PI * body * t) +
+					0.8 * Math.exp(-t * 170) * Math.sin(2 * Math.PI * rasp * t) +
+					0.9 * Math.exp(-t * 210) * hiss);
+		}
+		// Bouffées irrégulières, de 95 à 55 par seconde.
+		at += (1 / (95 - 40 * share)) * (0.88 + 0.24 * Math.random());
+	}
+	const peak = data.reduce((max, value) => Math.max(max, Math.abs(value)), 0);
+	for (let i = 0; i < data.length; i++) {
+		const tail = Math.min(1, (data.length - i) / (rate * 0.03));
+		data[i] = Math.tanh((data[i] / peak) * 2.2) * tail;
+	}
 	return buffer;
 }
 
@@ -143,6 +185,30 @@ export function createCarSound(ctx: BaseAudioContext) {
 		.connect(rollGain)
 		.connect(master);
 
+	// Quelques versions différentes, pour ne jamais entendre deux fois la même.
+	const burps = [0, 1, 2, 3].map(() => burpSound(ctx));
+	const burpInput = ctx.createGain();
+	burpInput.gain.value = 0.8;
+	burpInput
+		.connect(filter("highpass", 90, 0.7))
+		.connect(filter("peaking", 620, 0.8, 6))
+		.connect(filter("lowpass", 2600, 0.6))
+		.connect(master);
+	let gear = 1;
+	let lastBurp = 0;
+	function burp(strength: number, time: number) {
+		const source = ctx.createBufferSource();
+		source.buffer = burps[Math.floor(Math.random() * burps.length)];
+		source.playbackRate.value = 0.92 + Math.random() * 0.16;
+		const level = ctx.createGain();
+		level.gain.value = strength;
+		source.connect(level).connect(burpInput);
+		// Juste après la coupure du moteur, dans le trou du passage.
+		source.start(time + 0.03);
+		source.onended = () => level.disconnect();
+		lastBurp = time;
+	}
+
 	const loops = new Map<CarId, AudioBuffer>();
 	let engine: AudioBufferSourceNode | null = null;
 	let current: CarId | null = null;
@@ -167,6 +233,17 @@ export function createCarSound(ctx: BaseAudioContext) {
 			const slide = Math.min(1, Math.max(0, (drive.slide - 2) / 5));
 			const to = (param: AudioParam, value: number, ease = 0.05) =>
 				param.setTargetAtTime(value, time, ease);
+
+			// Seulement en montant les rapports, pied dedans.
+			if (
+				drive.gear > gear &&
+				gear > 0 &&
+				voice.burp > 0 &&
+				drive.throttle > 0.5 &&
+				time - lastBurp > 0.35
+			)
+				burp(voice.burp * (0.75 + 0.35 * drive.throttle), time);
+			gear = drive.gear;
 
 			if (engine)
 				to(engine.playbackRate, (drive.rpm / LOOP_RPM) * voice.pitch, 0.03);

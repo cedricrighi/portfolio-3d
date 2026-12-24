@@ -34,6 +34,7 @@ export default function SoundButton({
 					throttle: state.throttle,
 					rpm: state.rpm,
 					shifting: state.shift > 0,
+					gear: state.gear,
 					slide: state.airborne ? 0 : Math.abs(state.lateral),
 					paved: state.surface === "asphalt" || state.surface === "cobble",
 					car: current.current.carId,
