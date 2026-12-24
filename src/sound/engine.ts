@@ -1,4 +1,5 @@
 import type { CarId } from "../car/cars";
+import { HANDLING } from "../car/handling";
 
 // Le son est fabriqué ici, sans fichier audio : des explosions de cylindres
 // mises en boucle, dont la vitesse de lecture suit le régime moteur.
@@ -23,7 +24,7 @@ const LOOP_RPM = 3000;
 const SHIFT_UP = 4500;
 const SHIFT_DOWN = 2000;
 /** Vitesse (m/s) au régime maximal de chaque rapport. */
-const GEARS = [6, 10.5, 15.5, 25];
+const GEARS = [6.5, 12, 18, 28];
 
 export interface Drive {
 	speed: number;
@@ -194,7 +195,7 @@ export function createCarSound(ctx: BaseAudioContext) {
 			const voice = VOICES[drive.car];
 			const revs = Math.min(1, (box.rpm - IDLE) / 4300);
 			const load = box.shift > 0 ? 0 : Math.abs(drive.throttle);
-			const speed = Math.min(1, Math.abs(drive.speed) / 19.5);
+			const speed = Math.min(1, Math.abs(drive.speed) / HANDLING.maxSpeed);
 			const slide = Math.min(1, Math.max(0, (drive.slide - 2) / 5));
 			const to = (param: AudioParam, value: number, ease = 0.05) =>
 				param.setTargetAtTime(value, time, ease);

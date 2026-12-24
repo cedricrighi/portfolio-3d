@@ -2,11 +2,11 @@ import type { CarInput } from "../input";
 
 // Tous les réglages de conduite sont ici. Unités : mètres, secondes, radians.
 export const HANDLING = {
-	maxSpeed: 19.5,
+	maxSpeed: 22.3,
 	maxReverse: 8,
-	acceleration: 12,
+	acceleration: 5,
 	braking: 30,
-	reverseAcceleration: 9,
+	reverseAcceleration: 5,
 	coasting: 5,
 	/** Rotation (rad/s) à basse puis à haute vitesse. */
 	turnSlow: 2.5,
@@ -21,7 +21,8 @@ export const HANDLING = {
 	driftBoost: 0.9,
 	/** Dérapage : il se tient tout seul, la direction ne fait que serrer ou élargir. */
 	driftMinSpeed: 5,
-	driftMaxSpeed: 17.5,
+	driftMaxSpeed: 19,
+	driftAcceleration: 4,
 	driftAngle: 0.52,
 	driftTurnWide: 0.35,
 	driftTurnNeutral: 1.05,
@@ -79,7 +80,7 @@ function stepDrift(car: CarDynamics, input: CarInput, dt: number) {
 	let speed = Math.hypot(car.forward, car.lateral);
 	speed =
 		input.throttle > 0
-			? approach(speed, h.driftMaxSpeed, 6 * dt)
+			? approach(speed, h.driftMaxSpeed, h.driftAcceleration * dt)
 			: approach(speed, 0, h.coasting * dt);
 
 	const slipBefore = car.slip;
