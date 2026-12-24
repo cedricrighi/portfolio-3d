@@ -1,6 +1,6 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
-import { LEVELS, autoLevel, settings } from "../settings";
+import { LEVELS, autoLevel, isTouch, settings } from "../settings";
 
 /** Le chargement et la compilation des matériaux ne comptent pas. */
 const WARM_UP = 4;
@@ -14,6 +14,11 @@ const COMFORTABLE = 0.95;
 const TARGET = 60;
 /** Gain minimal attendu en baissant d'un profil. */
 const WORTH = 1.12;
+/**
+ * Au doigt, l'automatique s'arrête à Élevé : Ultra tient sur un téléphone récent,
+ * mais sans marge pour la chaleur. On peut toujours le choisir à la main.
+ */
+const HIGHEST = LEVELS.indexOf(isTouch ? "high" : "ultra");
 /** Mesures confortables d'affilée avant d'essayer le profil supérieur. */
 const PATIENCE = 4;
 
@@ -32,7 +37,7 @@ export default function SteadyFrames() {
 		time: 0,
 		frames: 0,
 		calm: 0,
-		ceiling: LEVELS.length - 1,
+		ceiling: HIGHEST,
 		target: TARGET,
 		/** Débit avant la dernière baisse, le temps de juger si elle a servi. */
 		before: 0,
@@ -64,7 +69,7 @@ export default function SteadyFrames() {
 			m.before = 0;
 			if (useless) {
 				m.target = rate;
-				m.ceiling = LEVELS.length - 1;
+				m.ceiling = HIGHEST;
 				change(level + 1);
 				return;
 			}
