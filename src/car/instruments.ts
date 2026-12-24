@@ -179,9 +179,9 @@ export function drawCluster(
 		c.beginPath();
 		c.roundRect(w / 2 - 74, 34, 148, h - 68, 10);
 		c.fill();
-		write(c, String(Math.round(speed)), w / 2, h * 0.42, 60, style.ink, 600);
-		write(c, "km/h", w / 2, h * 0.62, 18, style.soft);
-		write(c, gearOf(car), w / 2, h * 0.78, 26, style.accent, 600);
+		write(c, String(Math.round(speed)), w / 2, h * 0.44, 56, style.ink, 600);
+		write(c, "km/h", w / 2, h * 0.62, 17, style.soft);
+		write(c, gearOf(car), w / 2, h * 0.25, 24, style.accent, 600);
 		warnings(c, car, w / 2, 18);
 	} else {
 		// Tout numérique : jauge en arc (Golf) ou compte-tours central (Leon).
@@ -223,7 +223,7 @@ export function drawCluster(
 		}
 		write(c, String(Math.round(speed)), w / 2, h * 0.54, 78, style.ink, 650);
 		write(c, "km/h", w / 2, h * 0.74, 18, style.soft);
-		write(c, gearOf(car), w / 2, h * 0.89, 26, style.accent, 650);
+		write(c, gearOf(car), w / 2, h * 0.32, 26, style.accent, 650);
 		// À gauche la poussée, à droite l'heure et la route.
 		const force = Math.max(-1, Math.min(1, car.acceleration / 8));
 		write(c, sport ? "Couple" : "Puissance", 82, h * 0.3, 17, style.soft);

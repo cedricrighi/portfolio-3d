@@ -94,7 +94,8 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 		// Le garage a déjà sa propre caméra.
 		const wait = arrival === "garage" || calm ? 0 : 950;
 		const timer = setTimeout(() => {
-			setSheet(arrival);
+			// Un menu ouvert entre-temps garde la main.
+			setSheet((open) => open ?? arrival);
 			setArrival(null);
 		}, wait);
 		return () => clearTimeout(timer);
