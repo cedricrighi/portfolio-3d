@@ -95,6 +95,13 @@ export const distanceToRoads = (x: number, z: number) =>
 		nearest(laneSamples, x, z).distance,
 	);
 
+/** Bitume : circuit, paddock et cour du garage. Ailleurs, herbe, sable ou terre. */
+export const isPaved = (x: number, z: number) =>
+	(Math.abs(x - PADDOCK.x) < PADDOCK.width / 2 &&
+		Math.abs(z - PADDOCK.z) < PADDOCK.depth / 2) ||
+	(Math.abs(x - GARAGE.x - 11) < 9 && Math.abs(z - GARAGE.z) < 12) ||
+	nearest(circuitSamples, x, z).distance < CIRCUIT_WIDTH / 2 + 0.5;
+
 /** Où remettre la voiture : au point du circuit le plus proche. */
 export function backOnTrack(x: number, z: number) {
 	const { index } = nearest(circuitSamples, x, z);

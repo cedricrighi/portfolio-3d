@@ -126,6 +126,11 @@ button {
 	gap: 8px;
 }
 
+.sound {
+	width: 44px;
+	padding: 0;
+}
+
 .place {
 	position: absolute;
 	top: calc(var(--top) + 58px);
@@ -577,6 +582,10 @@ h3 {
 }
 
 @media (width <= 480px) {
+	.hud nav {
+		gap: 6px;
+	}
+
 	.speed {
 		top: calc(var(--top) + 50px);
 	}
@@ -594,8 +603,8 @@ h3 {
 	}
 }
 
-@media (width <= 350px) {
-	.hud nav .icon {
+@media (width <= 392px) {
+	.hud nav .button:not(.sound) .icon {
 		display: none;
 	}
 }

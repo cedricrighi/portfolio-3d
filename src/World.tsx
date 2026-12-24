@@ -15,6 +15,7 @@ import Icon from "./ui/Icon";
 import SecretsPanel from "./ui/SecretsPanel";
 import SectionContent from "./ui/SectionContent";
 import Sheet from "./ui/Sheet";
+import SoundButton from "./ui/SoundButton";
 import Speed from "./ui/Speed";
 import StationWatcher from "./ui/StationWatcher";
 import TouchControls from "./ui/TouchControls";
@@ -123,6 +124,12 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						<Icon name="mail" />
 						Contact
 					</button>
+					<SoundButton
+						car={car}
+						dynamics={dynamics}
+						carId={garage.car}
+						quiet={sheet !== null}
+					/>
 				</nav>
 				<StationWatcher car={car} dynamics={dynamics} onPark={setSheet} />
 				<button type="button" className="button reset" onClick={reset}>
