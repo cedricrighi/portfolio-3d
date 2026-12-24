@@ -47,13 +47,24 @@ export function readInput(): CarInput {
 	};
 }
 
-export function listenToKeyboard(onReset: () => void) {
+/** Raccourcis : la position des touches, comme pour la conduite. */
+export type Shortcut = "reset" | "camera" | "map";
+const SHORTCUTS: Record<string, Shortcut> = {
+	KeyR: "reset",
+	KeyC: "camera",
+	// M est à droite du L sur un clavier AZERTY, d'où la lecture de la lettre.
+	m: "map",
+};
+
+export function listenToKeyboard(onShortcut: (name: Shortcut) => void) {
 	const down = (event: KeyboardEvent) => {
 		if (paused || event.ctrlKey || event.metaKey || event.altKey) return;
 		// Un bouton qui a le focus garde sa barre d'espace.
 		if (event.code === "Space" && event.target instanceof HTMLButtonElement)
 			return;
-		if (event.code === "KeyR" && !event.repeat) onReset();
+		const shortcut =
+			SHORTCUTS[event.code] ?? SHORTCUTS[event.key.toLowerCase()];
+		if (shortcut && !event.repeat) onShortcut(shortcut);
 		if (!DRIVING_KEYS.has(event.code)) return;
 		event.preventDefault();
 		// Dès qu'on roule, le dernier bouton cliqué lâche le focus : sinon Espace

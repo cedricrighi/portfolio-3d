@@ -13,6 +13,7 @@ import CarModel from "../car/CarModel";
 import { CARS } from "../car/cars";
 import { useReflections } from "../car/reflections";
 import { SECRETS, type Secret, type SecretId } from "../secrets";
+import { groundAt } from "./terrain";
 
 /** Distance de ramassage, depuis le centre de la voiture. */
 const REACH = 3;
@@ -331,7 +332,10 @@ function Hidden({
 	});
 
 	return (
-		<group ref={place} position={[secret.x, 0, secret.z]}>
+		<group
+			ref={place}
+			position={[secret.x, groundAt(secret.x, secret.z), secret.z]}
+		>
 			<mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
 				<ringGeometry args={[0.92, 1, 48]} />
 				<meshBasicMaterial color="#e6c987" transparent opacity={0.7} />

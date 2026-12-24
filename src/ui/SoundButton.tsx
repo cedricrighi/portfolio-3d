@@ -1,53 +1,47 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import type { Group } from "three";
 import type { CarId } from "../car/cars";
 import type { CarDynamics } from "../car/handling";
-import { readInput } from "../input";
-import {
-	createCarSound,
-	startTransmission,
-	stepTransmission,
-} from "../sound/engine";
-import { isPaved } from "../world/layout";
+import { settings } from "../settings";
+import { createCarSound } from "../sound/engine";
 import Icon from "./Icon";
 
 const TICK = 1 / 30;
 
 /** Son coupé à chaque visite : les navigateurs exigent un clic pour l'activer. */
 export default function SoundButton({
-	car,
 	dynamics,
 	carId,
 	quiet,
 }: {
-	car: RefObject<Group | null>;
 	dynamics: RefObject<CarDynamics>;
 	carId: CarId;
 	quiet: boolean;
 }) {
 	const [context, setContext] = useState<AudioContext | null>(null);
-	const settings = useRef({ carId, quiet });
-	settings.current = { carId, quiet };
+	const current = useRef({ carId, quiet });
+	current.current = { carId, quiet };
 
 	useEffect(() => {
 		if (!context) return;
 		const sound = createCarSound(context);
-		const box = startTransmission();
 		const timer = setInterval(() => {
 			// iOS interrompt le son après un appel ou un changement d'app.
 			if (context.state !== "running") return;
-			const { forward, lateral } = dynamics.current;
-			const place = car.current?.parent?.position;
-			const drive = {
-				speed: forward,
-				throttle: readInput().throttle,
-				slide: Math.abs(lateral),
-				paved: place ? isPaved(place.x, place.z) : true,
-				car: settings.current.carId,
-				quiet: settings.current.quiet,
-			};
-			stepTransmission(box, drive, TICK);
-			sound.update(drive, box, context.currentTime);
+			const state = dynamics.current;
+			sound.update(
+				{
+					speed: state.forward,
+					throttle: state.throttle,
+					rpm: state.rpm,
+					shifting: state.shift > 0,
+					slide: state.airborne ? 0 : Math.abs(state.lateral),
+					paved: state.surface === "asphalt" || state.surface === "cobble",
+					car: current.current.carId,
+					volume: settings.get().volume,
+					quiet: current.current.quiet,
+				},
+				context.currentTime,
+			);
 		}, TICK * 1000);
 
 		const wake = () => {
@@ -62,7 +56,7 @@ export default function SoundButton({
 			window.removeEventListener("pointerdown", wake);
 			context.close();
 		};
-	}, [context, car, dynamics]);
+	}, [context, dynamics]);
 
 	return (
 		<button

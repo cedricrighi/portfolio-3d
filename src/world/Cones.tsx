@@ -1,4 +1,5 @@
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
+import { groundAt } from "./terrain";
 
 // À renverser : un slalom devant le garage et deux rangées au paddock.
 const CONES: [number, number][] = [
@@ -12,7 +13,7 @@ export default function Cones() {
 		<RigidBody
 			key={`${x}${z}`}
 			colliders={false}
-			position={[x, 0.02, z]}
+			position={[x, groundAt(x, z) + 0.06, z]}
 			linearDamping={0.6}
 			angularDamping={0.8}
 		>

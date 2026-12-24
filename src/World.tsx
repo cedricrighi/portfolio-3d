@@ -3,14 +3,14 @@ import { Physics } from "@react-three/rapier";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Group } from "three";
 import Car from "./car/Car";
-import ChaseCamera from "./car/ChaseCamera";
+import ChaseCamera, { VIEWS } from "./car/ChaseCamera";
 import { CARS, type Garage, loadGarage, saveGarage } from "./car/cars";
 import { restingCar } from "./car/handling";
 import { IslandReflections } from "./car/reflections";
 import { CV_URL, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
 import { SECRETS, type SecretId, loadSecrets, saveSecrets } from "./secrets";
-import { isTouch, useGraphics } from "./settings";
+import { isTouch, settings, updateSettings, useGraphics } from "./settings";
 import GaragePanel from "./ui/GaragePanel";
 import Icon from "./ui/Icon";
 import SecretsPanel from "./ui/SecretsPanel";
@@ -27,6 +27,11 @@ import Sun from "./world/Sun";
 import type { StationId } from "./world/layout";
 import "./world/atmosphere";
 import { EXPOSURE, HAZE } from "./world/palette";
+
+const nextView = () => {
+	const at = VIEWS.findIndex(({ id }) => id === settings.get().view);
+	updateSettings({ view: VIEWS[(at + 1) % VIEWS.length].id });
+};
 
 export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
@@ -63,7 +68,14 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	const reset = useCallback(() => setResets((count) => count + 1), []);
 	const close = useCallback(() => setSheet(null), []);
 
-	useEffect(() => listenToKeyboard(reset), [reset]);
+	useEffect(
+		() =>
+			listenToKeyboard((shortcut) => {
+				if (shortcut === "reset") reset();
+				if (shortcut === "camera") nextView();
+			}),
+		[reset],
+	);
 	useEffect(() => {
 		if (!news) return;
 		const timer = setTimeout(() => setNews(""), 6000);
@@ -91,7 +103,14 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				<Suspense fallback={null}>
 					<Physics timeStep={1 / 60} interpolate>
 						<IslandReflections car={car} live={graphics.liveReflections}>
-							<Island garage={garage} car={car} found={found} onFind={find} />
+							<Island
+								garage={garage}
+								car={car}
+								found={found}
+								onFind={find}
+								plants={graphics.plants}
+								distance={graphics.distance}
+							/>
 							<Car
 								car={car}
 								dynamics={dynamics}
@@ -103,6 +122,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						<ChaseCamera
 							car={car}
 							dynamics={dynamics}
+							spec={CARS[garage.car]}
 							inGarage={sheet === "garage"}
 						/>
 					</Physics>
@@ -133,7 +153,6 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						Contact
 					</button>
 					<SoundButton
-						car={car}
 						dynamics={dynamics}
 						carId={garage.car}
 						quiet={sheet !== null}

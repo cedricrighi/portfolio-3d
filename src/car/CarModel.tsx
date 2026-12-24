@@ -158,7 +158,8 @@ const sharkFin = (() => {
 
 export interface CarParts {
 	body: RefObject<Group | null>;
-	frontWheels: RefObject<(Group | null)[]>;
+	/** Avant gauche, avant droite, arrière gauche, arrière droite. */
+	hubs: RefObject<(Group | null)[]>;
 	spinners: RefObject<(Group | null)[]>;
 	/** Peinture : son émission allume les feux au freinage. */
 	paint: RefObject<MeshStandardMaterial | null>;
@@ -449,16 +450,16 @@ export default function CarModel({
 				))}
 			</group>
 			{[
-				[-1, wheels.front],
 				[1, wheels.front],
-				[-1, wheels.rear],
+				[-1, wheels.front],
 				[1, wheels.rear],
+				[-1, wheels.rear],
 			].map(([side, z], index) => (
 				<group
 					key={`${side}${z > 0}`}
 					position={[side * wheels.side, wheels.axle, z]}
 					ref={(node) => {
-						if (parts && index < 2) parts.frontWheels.current[index] = node;
+						if (parts) parts.hubs.current[index] = node;
 					}}
 				>
 					{/* L'étrier ne tourne pas avec la roue. */}

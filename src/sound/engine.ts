@@ -1,5 +1,5 @@
 import type { CarId } from "../car/cars";
-import { HANDLING } from "../car/handling";
+import { IDLE } from "../car/handling";
 
 // Le son est fabriqué ici, sans fichier audio : des explosions de cylindres
 // mises en boucle, dont la vitesse de lecture suit le régime moteur.
@@ -19,54 +19,22 @@ const VOICES: Record<CarId, Voice> = {
 	leon: { pitch: 1.12, rough: 0.3, bright: 3300 },
 };
 
-const IDLE = 850;
 const LOOP_RPM = 3000;
-const SHIFT_UP = 4500;
-const SHIFT_DOWN = 2000;
-/** Vitesse (m/s) au régime maximal de chaque rapport. */
-const GEARS = [6.5, 12, 18, 28];
 
 export interface Drive {
 	speed: number;
 	throttle: number;
+	rpm: number;
+	/** Passage de rapport en cours : le moteur est relâché. */
+	shifting: boolean;
 	/** Glisse latérale, en m/s. */
 	slide: number;
 	paved: boolean;
 	car: CarId;
+	/** De 0 à 1. */
+	volume: number;
 	/** Une fiche est ouverte : on passe en sourdine. */
 	quiet: boolean;
-}
-
-export interface Transmission {
-	gear: number;
-	rpm: number;
-	/** Temps restant du passage de rapport, moteur relâché. */
-	shift: number;
-}
-
-export const startTransmission = (): Transmission => ({
-	gear: 0,
-	rpm: IDLE,
-	shift: 0,
-});
-
-const rpmIn = (gear: number, speed: number) =>
-	IDLE + (speed / GEARS[gear]) * 4100;
-
-/** Boîte automatique : choisit le rapport et fait suivre le régime. */
-export function stepTransmission(box: Transmission, drive: Drive, dt: number) {
-	const speed = Math.abs(drive.speed);
-	box.shift = Math.max(0, box.shift - dt);
-	const now = rpmIn(box.gear, speed);
-	if (now > SHIFT_UP && box.gear < GEARS.length - 1 && drive.speed > 0) {
-		box.gear += 1;
-		box.shift = 0.16;
-	} else if (now < SHIFT_DOWN && box.gear > 0) box.gear -= 1;
-	const flare = drive.slide > 2.6 && drive.throttle > 0 ? 650 : 0;
-	// Au démarrage, le moteur monte un peu avant la voiture.
-	const launch = Math.abs(drive.throttle) * Math.max(0, 1 - speed / 3) * 900;
-	const target = Math.min(5400, rpmIn(box.gear, speed) + flare + launch);
-	box.rpm += (target - box.rpm) * (1 - Math.exp(-11 * dt));
 }
 
 /** Seize explosions, toutes un peu différentes, qui se rebouclent sans couture. */
@@ -190,18 +158,18 @@ export function createCarSound(ctx: BaseAudioContext) {
 	}
 
 	return {
-		update(drive: Drive, box: Transmission, time: number) {
+		update(drive: Drive, time: number) {
 			if (current !== drive.car) start(drive.car);
 			const voice = VOICES[drive.car];
-			const revs = Math.min(1, (box.rpm - IDLE) / 4300);
-			const load = box.shift > 0 ? 0 : Math.abs(drive.throttle);
-			const speed = Math.min(1, Math.abs(drive.speed) / HANDLING.maxSpeed);
+			const revs = Math.min(1, (drive.rpm - IDLE) / 4300);
+			const load = drive.shifting ? 0 : Math.abs(drive.throttle);
+			const speed = Math.min(1, Math.abs(drive.speed) / 27);
 			const slide = Math.min(1, Math.max(0, (drive.slide - 2) / 5));
 			const to = (param: AudioParam, value: number, ease = 0.05) =>
 				param.setTargetAtTime(value, time, ease);
 
 			if (engine)
-				to(engine.playbackRate, (box.rpm / LOOP_RPM) * voice.pitch, 0.03);
+				to(engine.playbackRate, (drive.rpm / LOOP_RPM) * voice.pitch, 0.03);
 			to(
 				muffler.frequency,
 				1000 + (voice.bright - 1000) * (0.45 * revs + 0.55 * load * revs),
@@ -213,7 +181,7 @@ export function createCarSound(ctx: BaseAudioContext) {
 			to(rollGain.gain, speed * speed * 0.35, 0.1);
 			for (const { base, node } of squeals)
 				to(node.frequency, base * (0.92 + 0.16 * speed), 0.1);
-			to(master.gain, drive.quiet ? 0.12 : 0.55, 0.12);
+			to(master.gain, drive.volume * (drive.quiet ? 0.17 : 0.79), 0.12);
 		},
 	};
 }

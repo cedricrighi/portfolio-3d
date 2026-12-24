@@ -2,6 +2,7 @@ import type { RefObject } from "react";
 import type { Group } from "three";
 import type { Garage } from "../car/cars";
 import type { SecretId } from "../secrets";
+import Coast from "./Coast";
 import Cones from "./Cones";
 import Ground from "./Ground";
 import Paddock from "./Paddock";
@@ -10,25 +11,40 @@ import Roads from "./Road";
 import Sea from "./Sea";
 import Secrets from "./Secrets";
 import Sky from "./Sky";
+import Spots from "./Spots";
 import Trees from "./Trees";
+import Works from "./Works";
 
 interface IslandProps {
 	garage: Garage;
 	car: RefObject<Group | null>;
 	found: SecretId[];
 	onFind: (id: SecretId) => void;
+	/** Part de la petite végétation, et distance où elle s'arrête. */
+	plants: number;
+	distance: number;
 }
 
-export default function Island({ garage, car, found, onFind }: IslandProps) {
+export default function Island({
+	garage,
+	car,
+	found,
+	onFind,
+	plants,
+	distance,
+}: IslandProps) {
 	return (
 		<>
 			<Sky />
 			<Sea />
 			<Ground />
 			<Roads />
+			<Works />
 			<Paddock />
+			<Spots car={car} />
+			<Coast />
 			<Places garage={garage} />
-			<Trees />
+			<Trees share={plants} distance={distance} />
 			<Cones />
 			<Secrets car={car} found={found} onFind={onFind} />
 		</>

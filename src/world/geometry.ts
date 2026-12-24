@@ -8,6 +8,8 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { noise } from "./noise";
+
 export type Vec3 = [number, number, number];
 
 /** Le grain du sol se répète tous les GRAIN mètres. */
@@ -36,6 +38,25 @@ export class Triangles {
 	}
 }
 
+/** Les deux axes selon lesquels un triangle est le plus étalé. */
+function facing(p: number[], i: number) {
+	const [ax, ay, az] = [
+		p[i + 3] - p[i],
+		p[i + 4] - p[i + 1],
+		p[i + 5] - p[i + 2],
+	];
+	const [bx, by, bz] = [
+		p[i + 6] - p[i],
+		p[i + 7] - p[i + 1],
+		p[i + 8] - p[i + 2],
+	];
+	const x = Math.abs(ay * bz - az * by);
+	const y = Math.abs(az * bx - ax * bz);
+	const z = Math.abs(ax * by - ay * bx);
+	if (y >= x && y >= z) return [0, 2];
+	return x > z ? [2, 1] : [0, 1];
+}
+
 function finish(positions: number[], colors: number[], index?: number[]) {
 	const geometry = new BufferGeometry();
 	geometry.setAttribute(
@@ -48,8 +69,11 @@ function finish(positions: number[], colors: number[], index?: number[]) {
 	);
 	const uv = new Float32Array((positions.length / 3) * 2);
 	for (let i = 0; i < uv.length / 2; i++) {
-		uv[i * 2] = positions[i * 3] / GRAIN;
-		uv[i * 2 + 1] = positions[i * 3 + 2] / GRAIN;
+		// Chaque triangle est vu de face : le grain ne s'étire pas sur les murs.
+		const first = (i - (i % 3)) * 3;
+		const [u, v] = index ? [0, 2] : facing(positions, first);
+		uv[i * 2] = positions[i * 3 + u] / GRAIN;
+		uv[i * 2 + 1] = positions[i * 3 + v] / GRAIN;
 	}
 	geometry.setAttribute("uv", new BufferAttribute(uv, 2));
 	if (index) geometry.setIndex(index);
@@ -104,26 +128,6 @@ export const merge = (shapes: BufferGeometry[]) => mergeGeometries(shapes);
 export const mix = (from: string, to: string, amount: number) =>
 	new Color(from).lerp(new Color(to), Math.min(1, Math.max(0, amount)));
 
-function lattice(x: number, y: number) {
-	const value = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-	return value - Math.floor(value);
-}
-
-/** Bruit doux entre 0 et 1. Avec une période, il se répète sans couture. */
-export function noise(x: number, y: number, period = 0) {
-	const [left, top] = [Math.floor(x), Math.floor(y)];
-	const wrap = (value: number) =>
-		period ? ((value % period) + period) % period : value;
-	const ease = (t: number) => t * t * (3 - 2 * t);
-	const [u, v] = [ease(x - left), ease(y - top)];
-	const corner = (dx: number, dy: number) =>
-		lattice(wrap(left + dx), wrap(top + dy));
-	return (
-		(corner(0, 0) * (1 - u) + corner(1, 0) * u) * (1 - v) +
-		(corner(0, 1) * (1 - u) + corner(1, 1) * u) * v
-	);
-}
-
 /** Netteté des textures du sol vues de loin, réduite sur téléphone. */
 const sharpness = window.matchMedia("(pointer: coarse)").matches ? 1 : 4;
 
@@ -165,6 +169,8 @@ function noiseTexture(
 
 /** Grain de l'herbe, du sable et de la roche. */
 export const grain = noiseTexture([128, 64, 32, 11], 168, 300);
+/** Enduit : presque uni, pour les murs et le mobilier. */
+export const plaster = noiseTexture([64, 32, 9], 226, 262);
 /** Grain du bitume, plus fin et plus régulier. */
 export const asphalt = noiseTexture([256, 128], 196, 272);
 asphalt.repeat.set(3, 3);
@@ -201,3 +207,26 @@ export const signTexture = (text: string) =>
 		} while (c.measureText(text).width > 940);
 		c.fillText(text, 512, 86);
 	});
+
+/** Pavés posés en rangs décalés. */
+export const cobbles = drawTexture(256, 256, (c) => {
+	c.fillStyle = "#8f8a82";
+	c.fillRect(0, 0, 256, 256);
+	for (let row = 0; row < 16; row++)
+		for (let column = -1; column < 11; column++) {
+			const shade = 196 + ((row * 37 + ((column + 10) % 10) * 53) % 11) * 5;
+			c.fillStyle = `rgb(${shade} ${shade - 3} ${shade - 8})`;
+			c.beginPath();
+			c.roundRect(
+				column * 25.6 + (row % 2) * 12.8 + 1.5,
+				row * 16 + 1.5,
+				22.6,
+				13,
+				4,
+			);
+			c.fill();
+		}
+});
+cobbles.wrapS = RepeatWrapping;
+cobbles.wrapT = RepeatWrapping;
+cobbles.repeat.set(4, 4);

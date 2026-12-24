@@ -1,7 +1,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, Color, type Mesh } from "three";
-import { grid, mix, noise, swell } from "./geometry";
+import { grid, mix, swell } from "./geometry";
+import { noise } from "./noise";
 import { HAZE, SKY, SUN, SUNLIGHT, SUN_HAZE } from "./palette";
 
 const vertexShader = /* glsl */ `

@@ -1,24 +1,28 @@
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
 	BufferAttribute,
 	Color,
+	DataTexture,
+	LinearFilter,
+	RedFormat,
 	ShaderMaterial,
 	UniformsLib,
 	UniformsUtils,
+	Vector4,
 } from "three";
-import { grid, mix, swell } from "./geometry";
-import { COAST_STEPS, coastRadius } from "./layout";
+import { grid, swell } from "./geometry";
+import { coastRadius } from "./layout";
+import { clamp } from "./noise";
 import { SEA, SKY, SUN, SUNLIGHT } from "./palette";
+import { CELL, GRID, SEA_LEVEL, heights } from "./terrain";
 
 const vertexShader = /* glsl */ `
 #include <fog_pars_vertex>
 attribute float shore;
-varying vec3 vColor;
 varying vec3 vWorld;
 varying float vShore;
 void main() {
-	vColor = color;
 	vShore = shore;
 	vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 	vec4 mvPosition = viewMatrix * vec4(vWorld, 1.0);
@@ -30,55 +34,79 @@ const fragmentShader = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
 uniform sampler2D swell;
-uniform vec3 sky, sunlight, sun;
+uniform sampler2D relief;
+uniform vec4 area;
+uniform vec3 near, shallow, deep, sky, sunlight, sun;
 uniform float time;
-varying vec3 vColor;
 varying vec3 vWorld;
 varying float vShore;
 void main() {
 	vec2 at = vWorld.xz;
 	float a = texture2D(swell, at * 0.021 + time * vec2(0.006, 0.004)).r;
 	float b = texture2D(swell, at * 0.047 - time * vec2(0.005, 0.009)).r;
-	vec3 normal = normalize(vec3((a - 0.5) * 0.34, 1.0, (b - 0.5) * 0.34));
+	float c = texture2D(swell, at * 0.13 + time * vec2(0.012, -0.007)).r;
+	vec3 normal = normalize(vec3((a - 0.5) * 0.3 + (c - 0.5) * 0.14, 1.0, (b - 0.5) * 0.3 + (c - 0.5) * 0.1));
 	vec3 view = normalize(cameraPosition - vWorld);
-	float grazing = pow(1.0 - max(dot(view, normal), 0.0), 4.0);
-	vec3 color = vColor * (0.86 + 0.28 * a);
-	color = mix(color, sky, grazing * 0.6);
-	float glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 90.0);
-	color += sunlight * glint * 2.4;
-	// L'écume va et vient sur le sable.
-	float edge = 4.2 + sin(time * 0.7 + a * 5.0) * 0.5 + (b - 0.5) * 2.2;
-	float foam = smoothstep(edge, edge - 0.7, vShore) * 0.55;
-	foam += smoothstep(0.5, 0.0, abs(vShore - edge - 1.9)) * smoothstep(0.45, 0.7, b) * 0.5;
-	color = mix(color, vec3(0.86, 0.87, 0.83), foam);
+
+	// La vraie profondeur, lue dans le relief de l'île.
+	float bottom = texture2D(relief, (at - area.xy) / area.zw).r * 8.0 - 3.7;
+	float depth = max(${(SEA_LEVEL).toFixed(2)} - bottom, 0.0);
+	float offshore = smoothstep(6.0, 62.0, vShore);
+	vec3 color = mix(near, shallow, smoothstep(0.1, 2.3, depth));
+	color = mix(color, deep, offshore);
+	color *= 0.84 + 0.32 * a;
+
+	float grazing = 0.03 + 0.97 * pow(1.0 - max(dot(view, normal), 0.0), 5.0);
+	color = mix(color, sky, grazing * 0.72);
+	float glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 110.0);
+	color += sunlight * glint * 2.6;
+
+	// L'écume va et vient là où l'eau est la plus fine.
+	float edge = 0.34 + sin(time * 0.7 + a * 6.0) * 0.1 + (b - 0.5) * 0.4;
+	float foam = smoothstep(edge, edge - 0.16, depth) * 0.75;
+	foam += smoothstep(0.13, 0.0, abs(depth - edge - 0.42)) * smoothstep(0.44, 0.68, b) * 0.5;
+	color = mix(color, vec3(0.88, 0.88, 0.84), min(foam, 0.85) * (1.0 - offshore));
 	gl_FragColor = vec4(color, 1.0);
 	#include <fog_fragment>
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`;
 
-/** Distance à la côte de chaque anneau, en mètres. */
-const RINGS = [1.5, 4, 7, 11, 17, 26, 42, 75, 160, 420, 780];
+/** Rayon de chaque anneau. Le premier passe sous l'île, pour la calanque. */
+const RINGS = [58, 95, 120, 142, 165, 195, 250, 400, 780];
+const STEPS = 96;
 
 function surface() {
-	const geometry = grid(RINGS.length, COAST_STEPS, (row, column) => {
-		const angle = (column / COAST_STEPS) * Math.PI * 2 - Math.PI;
-		const out = RINGS[row];
-		const radius = coastRadius(angle) + out;
-		const shallow = mix(SEA.shore, SEA.shallow, (out - 2) / 12);
+	const white = new Color("white");
+	const shore = new Float32Array(RINGS.length * STEPS);
+	const geometry = grid(RINGS.length, STEPS, (row, column) => {
+		const angle = (column / STEPS) * Math.PI * 2 - Math.PI;
+		const radius = RINGS[row];
+		shore[row * STEPS + column] = radius - coastRadius(angle);
 		return {
-			point: [Math.cos(angle) * radius, -0.9, Math.sin(angle) * radius],
-			color: shallow.lerp(new Color(SEA.deep), Math.min(1, out / 48)),
+			point: [Math.cos(angle) * radius, SEA_LEVEL, Math.sin(angle) * radius],
+			color: white,
 		};
 	});
-	const shore = new Float32Array(RINGS.length * COAST_STEPS);
-	for (let i = 0; i < shore.length; i++)
-		shore[i] = RINGS[Math.floor(i / COAST_STEPS)];
 	geometry.setAttribute("shore", new BufferAttribute(shore, 1));
 	return geometry;
 }
 
-/** La mer : reflets du ciel et du soleil, écume au bord. */
+/** Le relief en image, pour que l'eau connaisse sa profondeur. */
+function reliefTexture() {
+	const data = new Uint8Array(heights.length);
+	heights.forEach((height, i) => {
+		data[i] = Math.round(clamp((height + 3.7) / 8) * 255);
+	});
+	const texture = new DataTexture(data, GRID.columns, GRID.rows, RedFormat);
+	texture.unpackAlignment = 1;
+	texture.minFilter = LinearFilter;
+	texture.magFilter = LinearFilter;
+	texture.needsUpdate = true;
+	return texture;
+}
+
+/** La mer : couleur selon la profondeur, reflets du ciel et du soleil, écume. */
 export default function Sea() {
 	const geometry = useMemo(surface, []);
 	const material = useMemo(() => {
@@ -86,24 +114,44 @@ export default function Sea() {
 			uniforms: UniformsUtils.merge([
 				UniformsLib.fog,
 				{
+					near: { value: new Color(SEA.shore) },
+					shallow: { value: new Color(SEA.shallow) },
+					deep: { value: new Color(SEA.deep) },
 					sky: { value: new Color(SKY.low) },
 					sunlight: { value: new Color(SUNLIGHT) },
 					sun: { value: SUN.clone().normalize() },
+					area: {
+						value: new Vector4(
+							GRID.left - CELL / 2,
+							GRID.top - CELL / 2,
+							GRID.columns * CELL,
+							GRID.rows * CELL,
+						),
+					},
 					time: { value: 0 },
 				},
 			]),
 			vertexShader,
 			fragmentShader,
-			vertexColors: true,
 			fog: true,
 			side: 2,
 		});
 		sea.uniforms.swell = { value: swell };
+		sea.uniforms.relief = { value: reliefTexture() };
 		return sea;
 	}, []);
+	useEffect(
+		() => () => {
+			material.uniforms.relief.value.dispose();
+			material.dispose();
+			geometry.dispose();
+		},
+		[material, geometry],
+	);
 
-	useFrame(({ clock }) => {
-		material.uniforms.time.value = clock.elapsedTime;
+	// Au temps réel, pas au nombre d'images : la houle garde son rythme.
+	useFrame((_, delta) => {
+		material.uniforms.time.value += Math.min(delta, 0.1);
 	});
 
 	return <mesh geometry={geometry} material={material} />;

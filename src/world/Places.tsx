@@ -1,11 +1,9 @@
-import { useFrame } from "@react-three/fiber";
 import {
 	CuboidCollider,
 	CylinderCollider,
 	RigidBody,
 } from "@react-three/rapier";
-import { useMemo, useRef } from "react";
-import type { Mesh } from "three";
+import { useMemo } from "react";
 import CarModel from "../car/CarModel";
 import {
 	CARS,
@@ -14,25 +12,10 @@ import {
 	halfLength,
 } from "../car/cars";
 import { useReflections } from "../car/reflections";
-import { ParkingSpot, Tarmac } from "./Paddock";
+import { Tarmac } from "./Paddock";
 import Village from "./Village";
-import {
-	Triangles,
-	type Vec3,
-	drawTexture,
-	grain,
-	signTexture,
-} from "./geometry";
-import {
-	GARAGE,
-	GARAGE_SPOT,
-	HANDBALL,
-	LIGHTHOUSE,
-	LIGHTHOUSE_SPOT,
-	SHOWROOM,
-	TENNIS,
-	coastRadius,
-} from "./layout";
+import { drawTexture, grain, signTexture } from "./geometry";
+import { GARAGE, HANDBALL, LIGHTHOUSE, SHOWROOM, TENNIS } from "./layout";
 import { BRICK, CONCRETE, GRAVEL, STEEL, WHITE } from "./palette";
 
 /** Les voitures qu'on ne conduit pas, garées devant le garage. */
@@ -71,12 +54,6 @@ function Garage() {
 				width={18}
 				depth={24}
 				height={0.026}
-			/>
-			<ParkingSpot
-				color={STEEL}
-				x={GARAGE_SPOT.x}
-				z={GARAGE_SPOT.z}
-				turn={Math.PI / 2}
 			/>
 			<RigidBody
 				type="fixed"
@@ -250,7 +227,6 @@ function Lighthouse() {
 				<circleGeometry args={[9, 48]} />
 				<meshLambertMaterial color={GRAVEL} map={grain} />
 			</mesh>
-			<ParkingSpot color={BRICK} x={LIGHTHOUSE_SPOT.x} z={LIGHTHOUSE_SPOT.z} />
 			<RigidBody
 				type="fixed"
 				colliders={false}
@@ -315,143 +291,20 @@ function Lighthouse() {
 	);
 }
 
-// Angle autour de l'île et distance à la côte.
-const BOATS = [
-	[2.75, 26],
-	[-2.7, 34],
-	[0.15, 30],
-	[-0.75, 40],
-	[1.75, 38],
-];
-
-/** Voilier : coque effilée, pont, grand-voile et foc, en un seul maillage. */
-function sailboat() {
-	const boat = new Triangles();
-	const stations = Array.from({ length: 9 }, (_, i) => {
-		const t = i / 8;
-		const half = 1.05 * Math.sin(Math.PI * (0.22 + t * 0.78)) ** 0.7;
-		return { z: -3 + t * 6.4, half, sheer: 0.95 + t * t * 0.35 };
-	});
-	for (let i = 0; i < stations.length - 1; i++) {
-		const [a, b] = [stations[i], stations[i + 1]];
-		for (const side of [-1, 1]) {
-			const rail = (s: typeof a): Vec3 => [side * s.half, s.sheer, s.z];
-			const water = (s: typeof a): Vec3 => [side * s.half * 0.72, 0.1, s.z];
-			const keel = (s: typeof a): Vec3 => [0, -0.3, s.z];
-			boat.quad(rail(a), rail(b), water(b), water(a), WHITE);
-			boat.quad(water(a), water(b), keel(b), keel(a), "#2f4a5a");
-			boat.quad(
-				rail(a),
-				rail(b),
-				[0, b.sheer, b.z],
-				[0, a.sheer, a.z],
-				"#a98a63",
-			);
-		}
-	}
-	const stern = stations[0];
-	boat.quad(
-		[-stern.half, stern.sheer, stern.z],
-		[stern.half, stern.sheer, stern.z],
-		[stern.half * 0.72, 0.1, stern.z],
-		[-stern.half * 0.72, 0.1, stern.z],
-		WHITE,
-	);
-	for (const [dx, dz] of [
-		[0.05, 0],
-		[0, 0.05],
-	])
-		boat.quad(
-			[-dx, 0.9, 0.4 - dz],
-			[dx, 0.9, 0.4 + dz],
-			[dx, 9.4, 0.4 + dz],
-			[-dx, 9.4, 0.4 - dz],
-			"#5a6064",
-		);
-	boat.add([0, 1.9, 0.3], [0.5, 1.9, -2.9], [0, 9.2, 0.3], "#efe9dc");
-	boat.add([0, 1.3, 3.2], [0.35, 1.7, 0.7], [0, 8.2, 0.5], "#e3dccd");
-	return boat.build();
-}
-
-function Boats() {
-	const fleet = useRef<(Mesh | null)[]>([]);
-	const shape = useMemo(sailboat, []);
-	useFrame(({ clock }) => {
-		fleet.current.forEach((boat, i) => {
-			if (!boat) return;
-			const t = clock.elapsedTime * 0.7 + i * 1.7;
-			boat.position.y = -0.95 + Math.sin(t) * 0.08;
-			boat.rotation.z = 0.06 + Math.sin(t * 0.8) * 0.035;
-		});
-	});
-	return BOATS.map(([angle, offshore], i) => {
-		const radius = coastRadius(angle) + offshore;
-		return (
-			<mesh
-				key={angle}
-				ref={(node) => {
-					fleet.current[i] = node;
-				}}
-				geometry={shape}
-				position={[Math.cos(angle) * radius, -0.95, Math.sin(angle) * radius]}
-				rotation={[0, angle * 3, 0]}
-			>
-				<meshLambertMaterial vertexColors side={2} />
-			</mesh>
-		);
-	});
-}
-
-function Beach() {
-	const spots = useMemo(
-		() =>
-			[-0.32, -0.24, -0.15, 0.62, 0.7, 2.3, 2.42].map((angle, i) => {
-				const radius = coastRadius(angle) - 4.5;
-				return {
-					x: Math.cos(angle) * radius,
-					z: Math.sin(angle) * radius,
-					color: [WHITE, "#a9765a", "#4d6b78"][i % 3],
-				};
-			}),
-		[],
-	);
-	return (
-		<RigidBody type="fixed" colliders={false}>
-			{spots.map(({ x, z, color }) => (
-				<group key={x} position={[x, 0, z]}>
-					<CylinderCollider args={[1, 0.12]} position={[0, 1, 0]} />
-					<mesh position={[0, 1.1, 0]} castShadow>
-						<cylinderGeometry args={[0.035, 0.035, 2.2, 8]} />
-						<meshLambertMaterial color="#a98a63" />
-					</mesh>
-					<mesh position={[0, 2.3, 0]} castShadow>
-						<coneGeometry args={[1.65, 0.5, 24]} />
-						<meshLambertMaterial color={color} side={2} />
-					</mesh>
-					<mesh
-						position={[1.7, 0.04, 0.3]}
-						rotation={[-Math.PI / 2, 0, 0.3]}
-						receiveShadow
-					>
-						<planeGeometry args={[0.9, 2]} />
-						<meshLambertMaterial color={color} />
-					</mesh>
-				</group>
-			))}
-		</RigidBody>
-	);
-}
-
 export default function Places({ garage }: { garage: GarageState }) {
 	return (
 		<>
-			<Garage />
-			<Showroom garage={garage} />
-			<Courts />
+			<group position={[0, GARAGE.y, 0]}>
+				<Garage />
+				<Showroom garage={garage} />
+			</group>
+			<group position={[0, TENNIS.y, 0]}>
+				<Courts />
+			</group>
 			<Village />
-			<Lighthouse />
-			<Beach />
-			<Boats />
+			<group position={[0, LIGHTHOUSE.y, 0]}>
+				<Lighthouse />
+			</group>
 		</>
 	);
 }
