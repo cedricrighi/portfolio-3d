@@ -1,17 +1,21 @@
+import { useLoader } from "@react-three/fiber";
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { type ReactNode, useMemo } from "react";
+import { SRGBColorSpace, TextureLoader } from "three";
+import { type SectionId, sectionById } from "../content";
 import { drawTexture, signTexture } from "./geometry";
-import { PADDOCK } from "./layout";
+import { PADDOCK, SPOT_DISTANCE, STANDS } from "./layout";
 
-interface StandInfo {
-	name: string;
-	color: string;
-	x: number;
-	z: number;
-	turn: number;
-	width: number;
-	prop: ReactNode;
+const DEPTH = 6;
+
+function usePicture(url: string) {
+	const texture = useLoader(TextureLoader, url);
+	texture.colorSpace = SRGBColorSpace;
+	texture.anisotropy = 4;
+	return texture;
 }
+
+type StandInfo = (typeof STANDS)[number];
 
 const Plinth = () => (
 	<mesh position={[0, 0.25, 0]} castShadow receiveShadow>
@@ -36,55 +40,58 @@ const MiniCar = ({ color }: { color: string }) => (
 
 const Phone = ({
 	x,
-	color,
 	turn,
-}: { x: number; color: string; turn: number }) => (
-	<group position={[x, 1.75, 0]} rotation={[-0.08, turn, 0]}>
-		<mesh castShadow>
-			<boxGeometry args={[1.6, 3.2, 0.18]} />
-			<meshLambertMaterial color="#1b1f27" />
-		</mesh>
-		<mesh position={[0, 0, 0.1]}>
-			<planeGeometry args={[1.42, 2.95]} />
-			<meshBasicMaterial color={color} />
-		</mesh>
-	</group>
-);
+	screen,
+}: { x: number; turn: number; screen: string }) => {
+	const texture = usePicture(screen);
+	return (
+		<group position={[x, 1.75, 0.6]} rotation={[-0.08, turn, 0]}>
+			<mesh castShadow>
+				<boxGeometry args={[1.66, 3.4, 0.18]} />
+				<meshLambertMaterial color="#1b1f27" />
+			</mesh>
+			<mesh position={[0, 0, 0.1]}>
+				<planeGeometry args={[1.5, 3.24]} />
+				<meshBasicMaterial map={texture} />
+			</mesh>
+		</group>
+	);
+};
 
-/** Le stand Noctalis au centre, les quatre projets perso de chaque côté. */
-export const STANDS: StandInfo[] = [
-	{
-		name: "Noctalis",
-		color: "#0b4f9e",
-		x: 0,
-		z: 45,
-		turn: 0,
-		width: 15,
-		prop: (
-			<>
-				<Phone x={-2.6} color="#5b2bb5" turn={0.25} />
-				<Phone x={2.6} color="#3f97dc" turn={-0.25} />
-			</>
-		),
-	},
-	{
-		name: "Desktop Polo",
-		color: "#1f5fb8",
-		x: -16.5,
-		z: 46.5,
-		turn: 0.18,
-		width: 10,
-		prop: <MiniCar color="#1f5fb8" />,
-	},
-	{
-		name: "Géocode",
-		color: "#1f7a5c",
-		x: 16.5,
-		z: 46.5,
-		turn: -0.18,
-		width: 10,
-		prop: (
-			<>
+/** Capture du projet, affichée au fond du stand. */
+const Poster = ({ picture }: { picture: string }) => {
+	const texture = usePicture(picture);
+	return (
+		<mesh position={[-1.4, 2.15, -DEPTH / 2 + 0.26]}>
+			<planeGeometry args={[5.4, 3.04]} />
+			<meshBasicMaterial map={texture} />
+		</mesh>
+	);
+};
+
+const screenOf = (app: number) =>
+	sectionById("noctalis").apps?.[app].screens[0].src ?? "";
+
+/** L'objet exposé dans chaque stand. */
+const PROPS: Partial<Record<SectionId, ReactNode>> = {
+	noctalis: (
+		<>
+			<Phone x={-2.6} turn={0.25} screen={screenOf(0)} />
+			<Phone x={2.6} turn={-0.25} screen={screenOf(1)} />
+		</>
+	),
+	"desktop-polo": (
+		<>
+			<Poster picture={sectionById("desktop-polo").picture ?? ""} />
+			<group position={[3.4, 0, 1]}>
+				<MiniCar color="#1f5fb8" />
+			</group>
+		</>
+	),
+	geocode: (
+		<>
+			<Poster picture={sectionById("geocode").picture ?? ""} />
+			<group position={[3.4, 0, 1]}>
 				<Plinth />
 				<mesh position={[0, 1.4, 0]} castShadow>
 					<boxGeometry args={[0.75, 1.9, 0.5]} />
@@ -94,27 +101,21 @@ export const STANDS: StandInfo[] = [
 					<planeGeometry args={[0.5, 0.55]} />
 					<meshBasicMaterial color="#3ecf8e" />
 				</mesh>
-			</>
-		),
-	},
-	{
-		name: "CarFinder",
-		color: "#c93a2c",
-		x: -29.5,
-		z: 50.5,
-		turn: 0.42,
-		width: 10,
-		prop: <MiniCar color="#e9e4d8" />,
-	},
-	{
-		name: "Système solaire",
-		color: "#232a5c",
-		x: 29.5,
-		z: 50.5,
-		turn: -0.42,
-		width: 10,
-		prop: (
-			<>
+			</group>
+		</>
+	),
+	carfinder: (
+		<>
+			<Poster picture={sectionById("carfinder").picture ?? ""} />
+			<group position={[3.4, 0, 1]}>
+				<MiniCar color="#e9e4d8" />
+			</group>
+		</>
+	),
+	"systeme-solaire": (
+		<>
+			<Poster picture={sectionById("systeme-solaire").picture ?? ""} />
+			<group position={[3.4, 0, 1]}>
 				<Plinth />
 				<mesh position={[0, 1.6, 0]} castShadow>
 					<icosahedronGeometry args={[0.72, 1]} />
@@ -128,14 +129,12 @@ export const STANDS: StandInfo[] = [
 					<icosahedronGeometry args={[0.17, 0]} />
 					<meshLambertMaterial color="#59b7e8" flatShading />
 				</mesh>
-			</>
-		),
-	},
-];
+			</group>
+		</>
+	),
+};
 
-const DEPTH = 6;
-
-function Stand({ name, color, x, z, turn, width, prop }: StandInfo) {
+function Stand({ id, name, color, x, z, turn, width }: StandInfo) {
 	const { sign, stripes } = useMemo(
 		() => ({
 			sign: signTexture(name, color),
@@ -194,14 +193,18 @@ function Stand({ name, color, x, z, turn, width, prop }: StandInfo) {
 				/>
 				<meshBasicMaterial map={sign} />
 			</mesh>
-			<group position={[0, 0.12, 0]}>{prop}</group>
-			<ParkingSpot color={color} />
+			<group position={[0, 0.12, 0]}>{PROPS[id]}</group>
+			<ParkingSpot color={color} z={SPOT_DISTANCE} />
 		</RigidBody>
 	);
 }
 
 /** Place peinte au sol devant le stand : c'est là qu'on se garera. */
-function ParkingSpot({ color }: { color: string }) {
+export function ParkingSpot({
+	color,
+	x = 0,
+	z,
+}: { color: string; x?: number; z: number }) {
 	const texture = useMemo(
 		() =>
 			drawTexture(128, 224, (c) => {
@@ -215,11 +218,7 @@ function ParkingSpot({ color }: { color: string }) {
 		[color],
 	);
 	return (
-		<mesh
-			position={[0, 0.05, DEPTH / 2 + 4.4]}
-			rotation={[-Math.PI / 2, 0, 0]}
-			receiveShadow
-		>
+		<mesh position={[x, 0.05, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
 			<planeGeometry args={[3.6, 6.2]} />
 			<meshLambertMaterial map={texture} transparent />
 		</mesh>

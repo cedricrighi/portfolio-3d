@@ -1,4 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from "three";
+import type { SectionId } from "../content";
 
 // Plan de l'île, vu de dessus. x vers la droite, z vers le bas.
 
@@ -183,3 +184,82 @@ export const zoneAt = (x: number, z: number) =>
 			Math.abs(x - zone.x) < zone.halfWidth &&
 			Math.abs(z - zone.z) < zone.halfDepth,
 	);
+
+/** Les stands du paddock : Noctalis au centre, les projets perso de chaque côté. */
+export const STANDS: {
+	id: SectionId;
+	name: string;
+	color: string;
+	x: number;
+	z: number;
+	turn: number;
+	width: number;
+}[] = [
+	{
+		id: "noctalis",
+		name: "Noctalis",
+		color: "#0b4f9e",
+		x: 0,
+		z: 45,
+		turn: 0,
+		width: 15,
+	},
+	{
+		id: "desktop-polo",
+		name: "Desktop Polo",
+		color: "#1f5fb8",
+		x: -16.5,
+		z: 46.5,
+		turn: 0.18,
+		width: 10,
+	},
+	{
+		id: "geocode",
+		name: "Géocode",
+		color: "#1f7a5c",
+		x: 16.5,
+		z: 46.5,
+		turn: -0.18,
+		width: 10,
+	},
+	{
+		id: "carfinder",
+		name: "CarFinder",
+		color: "#c93a2c",
+		x: -29.5,
+		z: 50.5,
+		turn: 0.42,
+		width: 10,
+	},
+	{
+		id: "systeme-solaire",
+		name: "Système solaire",
+		color: "#232a5c",
+		x: 29.5,
+		z: 50.5,
+		turn: -0.42,
+		width: 10,
+	},
+];
+
+/** Distance entre le centre d'un stand et sa place de parking. */
+export const SPOT_DISTANCE = 7.6;
+export const LIGHTHOUSE_SPOT = { x: 0, z: -129 };
+
+/** Les places où s'arrêter pour ouvrir une fiche. */
+export const STATIONS: {
+	id: SectionId;
+	name: string;
+	x: number;
+	z: number;
+	reach: number;
+}[] = [
+	...STANDS.map(({ id, name, x, z, turn }) => ({
+		id,
+		name,
+		x: x + Math.sin(turn) * SPOT_DISTANCE,
+		z: z + Math.cos(turn) * SPOT_DISTANCE,
+		reach: 3.6,
+	})),
+	{ id: "contact", name: "CV et contact", ...LIGHTHOUSE_SPOT, reach: 4.5 },
+];

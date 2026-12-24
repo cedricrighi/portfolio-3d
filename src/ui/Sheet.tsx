@@ -1,0 +1,37 @@
+import { type ReactNode, useEffect, useRef } from "react";
+
+/** Fiche par-dessus la 3D : la balise dialog gère le focus et la touche Échap. */
+export default function Sheet({
+	labelledBy,
+	onClose,
+	children,
+}: { labelledBy: string; onClose: () => void; children: ReactNode }) {
+	const dialog = useRef<HTMLDialogElement>(null);
+
+	useEffect(() => {
+		const { current } = dialog;
+		if (current && !current.open) current.showModal();
+	}, []);
+
+	return (
+		// biome-ignore lint/a11y/useKeyWithClickEvents: le clic sur le fond double le bouton Fermer et Échap
+		<dialog
+			ref={dialog}
+			className="sheet"
+			aria-labelledby={labelledBy}
+			onClose={onClose}
+			onClick={(event) => {
+				if (event.target === dialog.current) dialog.current.close();
+			}}
+		>
+			<div className="sheet-body">
+				<form method="dialog">
+					<button type="submit" className="close">
+						Fermer
+					</button>
+				</form>
+				{children}
+			</div>
+		</dialog>
+	);
+}

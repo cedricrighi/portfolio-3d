@@ -1,0 +1,113 @@
+import { Canvas } from "@react-three/fiber";
+import { Physics } from "@react-three/rapier";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import type { Group } from "three";
+import Car from "./car/Car";
+import ChaseCamera from "./car/ChaseCamera";
+import { restingCar } from "./car/handling";
+import { CV_URL, type SectionId, sectionById, sections } from "./content";
+import { listenToKeyboard, pauseInput } from "./input";
+import SectionContent from "./ui/SectionContent";
+import Sheet from "./ui/Sheet";
+import Speed from "./ui/Speed";
+import StationWatcher from "./ui/StationWatcher";
+import TouchControls from "./ui/TouchControls";
+import Island from "./world/Island";
+import Sun from "./world/Sun";
+
+const isTouch = window.matchMedia("(pointer: coarse)").matches;
+
+export default function World({ onLeave }: { onLeave: () => void }) {
+	const car = useRef<Group>(null);
+	const dynamics = useRef(restingCar());
+	const [resets, setResets] = useState(0);
+	const [sheet, setSheet] = useState<SectionId | "menu" | null>(null);
+	const reset = useCallback(() => setResets((count) => count + 1), []);
+	const close = useCallback(() => setSheet(null), []);
+
+	useEffect(() => listenToKeyboard(reset), [reset]);
+	useEffect(() => {
+		pauseInput(sheet !== null);
+		return () => pauseInput(false);
+	}, [sheet]);
+
+	return (
+		<div className="world">
+			<Canvas
+				flat
+				shadows="percentage"
+				dpr={[1, isTouch ? 1.5 : 2]}
+				camera={{ near: 0.5, far: 700, fov: 52 }}
+			>
+				<color attach="background" args={["#8fd6f2"]} />
+				<fog attach="fog" args={["#a9e0f3", 160, 620]} />
+				<Suspense fallback={null}>
+					<Physics timeStep={1 / 60} interpolate>
+						<Island />
+						<Car car={car} dynamics={dynamics} resets={resets} />
+					</Physics>
+					<ChaseCamera car={car} dynamics={dynamics} />
+					<Sun car={car} />
+				</Suspense>
+			</Canvas>
+
+			<div className="hud">
+				<nav aria-label="Accès direct">
+					<button
+						type="button"
+						className="button"
+						onClick={() => setSheet("menu")}
+					>
+						Projets
+					</button>
+					<a className="button" href={CV_URL} download>
+						CV
+					</a>
+					<button
+						type="button"
+						className="button"
+						onClick={() => setSheet("contact")}
+					>
+						Contact
+					</button>
+				</nav>
+				<StationWatcher car={car} dynamics={dynamics} onPark={setSheet} />
+				<button type="button" className="button reset" onClick={reset}>
+					Revenir sur la piste
+				</button>
+				{!isTouch && (
+					<p className="help">
+						Flèches ou ZQSD pour rouler, Espace pour déraper, R pour revenir sur
+						la piste
+					</p>
+				)}
+				<Speed dynamics={dynamics} />
+			</div>
+			{isTouch && !sheet && <TouchControls />}
+
+			{sheet === "menu" && (
+				<Sheet key="menu" labelledBy="menu-title" onClose={close}>
+					<h2 id="menu-title">Projets</h2>
+					<ul className="menu">
+						{sections.map(({ id, name, summary }) => (
+							<li key={id}>
+								<button type="button" onClick={() => setSheet(id)}>
+									<strong>{name}</strong>
+									<span>{summary}</span>
+								</button>
+							</li>
+						))}
+					</ul>
+					<button type="button" className="quiet" onClick={onLeave}>
+						Voir le site sans 3D
+					</button>
+				</Sheet>
+			)}
+			{sheet && sheet !== "menu" && (
+				<Sheet key={sheet} labelledBy="sheet-title" onClose={close}>
+					<SectionContent section={sectionById(sheet)} titleId="sheet-title" />
+				</Sheet>
+			)}
+		</div>
+	);
+}

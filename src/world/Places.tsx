@@ -6,11 +6,13 @@ import {
 } from "@react-three/rapier";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, type Group, type InstancedMesh, Object3D } from "three";
+import { ParkingSpot } from "./Paddock";
 import { drawTexture, signTexture } from "./geometry";
 import {
 	GARAGE,
 	HANDBALL,
 	LIGHTHOUSE,
+	LIGHTHOUSE_SPOT,
 	TENNIS,
 	VILLAGE,
 	coastRadius,
@@ -300,6 +302,11 @@ function Lighthouse() {
 				<circleGeometry args={[9, 24]} />
 				<meshLambertMaterial color="#d9c39a" />
 			</mesh>
+			<ParkingSpot
+				color="#e2493b"
+				x={LIGHTHOUSE_SPOT.x}
+				z={LIGHTHOUSE_SPOT.z}
+			/>
 			<RigidBody
 				type="fixed"
 				colliders={false}

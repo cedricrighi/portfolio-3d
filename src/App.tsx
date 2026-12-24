@@ -1,60 +1,55 @@
-import { Canvas } from "@react-three/fiber";
-import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import type { Group } from "three";
-import Car from "./car/Car";
-import ChaseCamera from "./car/ChaseCamera";
-import { restingCar } from "./car/handling";
-import { listenToKeyboard } from "./input";
-import PlaceName from "./ui/PlaceName";
-import Speed from "./ui/Speed";
-import TouchControls from "./ui/TouchControls";
-import Island from "./world/Island";
-import Sun from "./world/Sun";
+import { Component, type ReactNode, Suspense, lazy, useState } from "react";
+import SimplePage from "./ui/SimplePage";
 
-const isTouch = window.matchMedia("(pointer: coarse)").matches;
+// La 3D se charge à part : la version simple reste légère.
+const World = lazy(async () => {
+	// Les enseignes sont dessinées avec cette police, il faut l'attendre.
+	const [world] = await Promise.all([
+		import("./World"),
+		document.fonts.load('800 100px "Nunito Variable"').catch(() => []),
+	]);
+	return world;
+});
+
+function supports3D() {
+	try {
+		return document.createElement("canvas").getContext("webgl2") !== null;
+	} catch {
+		return false;
+	}
+}
+
+class Guard extends Component<
+	{ fallback: ReactNode; children: ReactNode },
+	{ failed: boolean }
+> {
+	state = { failed: false };
+
+	static getDerivedStateFromError() {
+		return { failed: true };
+	}
+
+	render() {
+		return this.state.failed ? this.props.fallback : this.props.children;
+	}
+}
+
+const has3D = supports3D();
+const prefersCalm = window.matchMedia(
+	"(prefers-reduced-motion: reduce)",
+).matches;
 
 export default function App() {
-	const car = useRef<Group>(null);
-	const dynamics = useRef(restingCar());
-	const [resets, setResets] = useState(0);
-	const reset = useCallback(() => setResets((count) => count + 1), []);
+	const [inWorld, setInWorld] = useState(has3D && !prefersCalm);
 
-	useEffect(() => listenToKeyboard(reset), [reset]);
+	if (!inWorld)
+		return <SimplePage onLaunch={has3D ? () => setInWorld(true) : undefined} />;
 
 	return (
-		<>
-			<Canvas
-				flat
-				shadows="percentage"
-				dpr={[1, isTouch ? 1.5 : 2]}
-				camera={{ near: 0.5, far: 700, fov: 52 }}
-			>
-				<color attach="background" args={["#8fd6f2"]} />
-				<fog attach="fog" args={["#a9e0f3", 160, 620]} />
-				<Suspense fallback={null}>
-					<Physics timeStep={1 / 60} interpolate>
-						<Island />
-						<Car car={car} dynamics={dynamics} resets={resets} />
-					</Physics>
-					<ChaseCamera car={car} dynamics={dynamics} />
-					<Sun car={car} />
-				</Suspense>
-			</Canvas>
-			<div className="hud">
-				<button type="button" className="reset" onClick={reset}>
-					Revenir sur la piste
-				</button>
-				{!isTouch && (
-					<p className="help">
-						Flèches ou ZQSD pour rouler, Espace pour déraper, R pour revenir sur
-						la piste
-					</p>
-				)}
-				<PlaceName car={car} />
-				<Speed dynamics={dynamics} />
-			</div>
-			{isTouch && <TouchControls />}
-		</>
+		<Guard fallback={<SimplePage />}>
+			<Suspense fallback={<output className="loading">L'île arrive…</output>}>
+				<World onLeave={() => setInWorld(false)} />
+			</Suspense>
+		</Guard>
 	);
 }

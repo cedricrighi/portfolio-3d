@@ -4,6 +4,13 @@
 const keys = new Set<string>();
 export const touch = { steer: 0, throttle: 0, drift: false };
 
+// Quand une fiche est ouverte, les touches servent à la lire, pas à rouler.
+let paused = false;
+export function pauseInput(value: boolean) {
+	paused = value;
+	keys.clear();
+}
+
 const DRIVING_KEYS = new Set([
 	"ArrowUp",
 	"ArrowDown",
@@ -28,6 +35,7 @@ export interface CarInput {
 const clamp = (value: number) => Math.min(1, Math.max(-1, value));
 
 export function readInput(): CarInput {
+	if (paused) return { throttle: 0, steer: 0, drift: false };
 	return {
 		throttle: clamp(
 			held("ArrowUp", "KeyW") - held("ArrowDown", "KeyS") + touch.throttle,
@@ -41,7 +49,7 @@ export function readInput(): CarInput {
 
 export function listenToKeyboard(onReset: () => void) {
 	const down = (event: KeyboardEvent) => {
-		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		if (paused || event.ctrlKey || event.metaKey || event.altKey) return;
 		// Un bouton qui a le focus garde sa barre d'espace.
 		if (event.code === "Space" && event.target instanceof HTMLButtonElement)
 			return;

@@ -71,7 +71,7 @@ export const signTexture = (
 		c.textBaseline = "middle";
 		let size = 112;
 		do {
-			c.font = `800 ${size}px Nunito, "Avenir Next", "Segoe UI", system-ui, sans-serif`;
+			c.font = `800 ${size}px "Nunito Variable", "Avenir Next", "Segoe UI", system-ui, sans-serif`;
 			size -= 6;
 		} while (c.measureText(text).width > 940);
 		c.fillText(text, 512, 88);
