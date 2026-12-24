@@ -41,7 +41,7 @@ function Slider({
 	return (
 		<label className="slider">
 			<span>{label}</span>
-			<output>{Math.round(value * 100)} %</output>
+			<small>{Math.round(value * 100)} %</small>
 			<input
 				type="range"
 				min={min}

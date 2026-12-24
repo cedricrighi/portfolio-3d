@@ -440,7 +440,7 @@ function scatter() {
 }
 
 function rockShape() {
-	const rock = new IcosahedronGeometry(1, 2);
+	const rock = new IcosahedronGeometry(1, 1);
 	const { position } = rock.attributes;
 	for (let i = 0; i < position.count; i++) {
 		const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];

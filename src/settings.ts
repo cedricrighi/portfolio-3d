@@ -43,7 +43,7 @@ export interface Profile {
 export const PROFILES: Record<Level, Profile> = {
 	low: {
 		name: "Faible",
-		dpr: 1,
+		dpr: 0.85,
 		shadow: 0,
 		bloom: false,
 		occlusion: false,

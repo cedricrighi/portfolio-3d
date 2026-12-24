@@ -416,7 +416,10 @@ export interface Footing {
 export function footingAt(x: number, z: number, from: number): Footing {
 	const road = roadAt(x, z);
 	const ground = terrainAt(x, z);
-	if (road && road.edge < 0.35) {
+	// Dans le tunnel, le trottoir compte aussi : au-dessus, c'est la montagne.
+	const inside =
+		road?.sample.tunnel && (ground > from + 1.4 || Number.isNaN(ground));
+	if (road && road.edge < (inside ? 2.4 : 0.35)) {
 		const y = road.y + road.sample.road.lift;
 		// Une chaussée compte si on est à sa hauteur, ou s'il n'y a rien d'autre.
 		if (

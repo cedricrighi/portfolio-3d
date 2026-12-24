@@ -1327,7 +1327,9 @@ h3 {
 	margin-top: 8px;
 }
 
-.slider output {
+.slider small {
+	font-size: inherit;
+	font-weight: 400;
 	color: var(--muted);
 	font-variant-numeric: tabular-nums;
 }

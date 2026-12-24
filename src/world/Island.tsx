@@ -37,7 +37,7 @@ export default function Island({
 		<>
 			<Sky />
 			<Sea />
-			<Ground />
+			<Ground fine={plants > 0.5} />
 			<Roads />
 			<Works />
 			<Paddock />

@@ -137,8 +137,10 @@ function build() {
  * Le grain est projeté selon les trois axes, sinon il s'étire sur les parois.
  * De loin, une seconde échelle casse la répétition.
  */
-function earth() {
+function earth(fine: boolean) {
 	const material = new MeshLambertMaterial({ vertexColors: true, map: grain });
+	// Profil Faible : une seule lecture de texture au lieu de cinq.
+	if (!fine) return material;
 	material.onBeforeCompile = (shader) => {
 		shader.vertexShader = shader.vertexShader
 			.replace(
@@ -174,15 +176,15 @@ function earth() {
 }
 
 /** Le relief de l'île, découpé en morceaux. */
-export default function Ground() {
+export default function Ground({ fine }: { fine: boolean }) {
 	const { chunks, solid } = useMemo(build, []);
-	const material = useMemo(earth, []);
+	const material = useMemo(() => earth(fine), [fine]);
+	useEffect(() => () => material.dispose(), [material]);
 	useEffect(
 		() => () => {
-			material.dispose();
 			for (const chunk of chunks) chunk.dispose();
 		},
-		[material, chunks],
+		[chunks],
 	);
 	return (
 		<>
