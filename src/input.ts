@@ -56,6 +56,10 @@ export function listenToKeyboard(onReset: () => void) {
 		if (event.code === "KeyR" && !event.repeat) onReset();
 		if (!DRIVING_KEYS.has(event.code)) return;
 		event.preventDefault();
+		// Dès qu'on roule, le dernier bouton cliqué lâche le focus : sinon Espace
+		// le rouvrirait au lieu de faire déraper.
+		if (document.activeElement instanceof HTMLElement)
+			document.activeElement.blur();
 		keys.add(event.code);
 	};
 	const up = (event: KeyboardEvent) => keys.delete(event.code);

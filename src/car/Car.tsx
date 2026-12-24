@@ -9,8 +9,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import {
 	Euler,
 	type Group,
-	type Mesh,
-	type MeshBasicMaterial,
+	type MeshStandardMaterial,
 	Quaternion,
 } from "three";
 import { readInput } from "../input";
@@ -34,7 +33,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 	const body = useRef<Group>(null);
 	const frontWheels = useRef<(Group | null)[]>([]);
 	const spinners = useRef<(Group | null)[]>([]);
-	const brakeLights = useRef<Group>(null);
+	const paint = useRef<MeshStandardMaterial>(null);
 	const lean = useRef({ pitch: 0, roll: 0, spin: 0 });
 
 	const place = useRef(() => {
@@ -100,10 +99,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 			if (wheel) wheel.rotation.x = pose.spin;
 
 		const braking = input.throttle < 0 && state.forward > 0.3;
-		for (const light of brakeLights.current?.children ?? [])
-			((light as Mesh).material as MeshBasicMaterial).color.set(
-				braking ? "#ff3a30" : "#8f1518",
-			);
+		if (paint.current) paint.current.emissiveIntensity = braking ? 1.1 : 0;
 	});
 
 	return (
@@ -127,7 +123,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 					restitution={0.15}
 				/>
 				<group ref={car}>
-					<PoloModel parts={{ body, frontWheels, spinners, brakeLights }} />
+					<PoloModel parts={{ body, frontWheels, spinners, paint }} />
 				</group>
 			</RigidBody>
 			<Tracks car={car} dynamics={dynamics} />

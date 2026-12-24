@@ -256,6 +256,7 @@ button {
 }
 
 .sheet-body {
+	outline: none;
 	padding: 24px 28px 32px;
 	-webkit-user-select: text;
 	user-select: text;

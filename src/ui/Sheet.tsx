@@ -7,10 +7,14 @@ export default function Sheet({
 	children,
 }: { labelledBy: string; onClose: () => void; children: ReactNode }) {
 	const dialog = useRef<HTMLDialogElement>(null);
+	const body = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		const { current } = dialog;
-		if (current && !current.open) current.showModal();
+		if (!current || current.open) return;
+		current.showModal();
+		// Le focus va sur la fiche : sinon Safari entoure le bouton Fermer.
+		body.current?.focus({ preventScroll: true });
 	}, []);
 
 	return (
@@ -24,7 +28,7 @@ export default function Sheet({
 				if (event.target === dialog.current) dialog.current.close();
 			}}
 		>
-			<div className="sheet-body">
+			<div className="sheet-body" ref={body} tabIndex={-1}>
 				<form method="dialog">
 					<button type="submit" className="close">
 						Fermer
