@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { interactionGroups, useRapier } from "@react-three/rapier";
-import { type RefObject, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useMemo, useRef } from "react";
 import { type Group, MathUtils, type PerspectiveCamera, Vector3 } from "three";
 import { type ViewId, settings } from "../settings";
 import { clamp, lerp, smoothstep } from "../world/noise";
@@ -15,6 +15,9 @@ export const VIEWS: { id: ViewId; name: string }[] = [
 	{ id: "cabin", name: "Habitacle" },
 	{ id: "orbit", name: "Cinématique" },
 ];
+
+/** Plus près que ça, la caméra monte au lieu d'entrer dans la voiture. */
+const NEAREST = 3.4;
 
 /** Vues de poursuite : recul, hauteur, et hauteur du point regardé. */
 const FRAMING = {
@@ -121,11 +124,27 @@ export default function ChaseCamera({
 		time: 0,
 	});
 
+	/** Un tronc ou un lampadaire passe devant l'image : la caméra ne bronche pas. */
+	const isWall = useCallback(
+		(collider: { shapeType: () => number }) =>
+			collider.shapeType() !== rapier.ShapeType.Cylinder,
+		[rapier],
+	);
+
 	/** Distance libre depuis un point, dans une direction, avant un mur. */
 	const clearance = (from: Vector3, to: Vector3, length: number) => {
 		Object.assign(ray.origin, { x: from.x, y: from.y, z: from.z });
 		Object.assign(ray.dir, { x: to.x, y: to.y, z: to.z });
-		const hit = world.castRay(ray, length, true, undefined, WALLS);
+		const hit = world.castRay(
+			ray,
+			length,
+			true,
+			undefined,
+			WALLS,
+			undefined,
+			undefined,
+			isWall,
+		);
 		return hit ? hit.timeOfImpact : length;
 	};
 
@@ -297,7 +316,7 @@ export default function ChaseCamera({
 		const span = direction.length();
 		direction.divideScalar(span);
 		const hit = clearance(sight, direction, span + 0.4);
-		let free = hit < span + 0.4 ? Math.max(0.28, (hit - 0.35) / span) : 1;
+		let free = hit < span + 0.4 ? Math.max(0.36, (hit - 0.35) / span) : 1;
 		const under = roadAt(position.x, position.z)?.sample.tunnel === true;
 		const inside =
 			under && terrainAt(position.x, position.z) > position.y + 2.5;
@@ -323,6 +342,8 @@ export default function ChaseCamera({
 				? free
 				: r.free + (free - r.free) * (1 - Math.exp(-2.4 * delta));
 		camera.position.copy(sight).lerp(wantedPlace, r.free);
+		const close = NEAREST - r.free * span;
+		if (close > 0 && !inside) camera.position.y += close * 1.1;
 		if (inside) {
 			const roof = position.y + 3.7;
 			camera.position.y = Math.min(camera.position.y, roof);
