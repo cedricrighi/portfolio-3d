@@ -215,7 +215,8 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 			shared.beamDir.value.set(beam.setY(drop).normalize().toArray());
 		}
 		if (lamps.current)
-			lamps.current.visible = lit > 0.05 && settings.get().view !== "cabin";
+			lamps.current.visible =
+				lit > 0.05 && !["cabin", "hood"].includes(settings.get().view);
 
 		const braking = readInput().throttle < 0 && state.forward > 0.3;
 		if (paint.current)

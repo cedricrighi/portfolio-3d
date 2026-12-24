@@ -10,7 +10,7 @@ import { mix } from "./geometry";
 import { cliffAt, coastRadius } from "./layout";
 import { clamp, noise, smoothstep } from "./noise";
 import { LAND } from "./palette";
-import { earthMaterial } from "./surfaces";
+import { type Fineness, earthMaterial } from "./surfaces";
 import { CELL, GRID, heights, holes, roadAt } from "./terrain";
 
 const { left, top, columns, rows } = GRID;
@@ -143,9 +143,9 @@ function build() {
 }
 
 /** Le relief de l'île, découpé en morceaux. */
-export default function Ground({ fine }: { fine: boolean }) {
+export default function Ground({ fineness }: { fineness: Fineness }) {
 	const { chunks, solid } = useMemo(build, []);
-	const material = useMemo(() => earthMaterial(fine), [fine]);
+	const material = useMemo(() => earthMaterial(fineness), [fineness]);
 	useEffect(() => () => material.dispose(), [material]);
 	useEffect(
 		() => () => {

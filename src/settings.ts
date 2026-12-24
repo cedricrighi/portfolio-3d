@@ -38,6 +38,8 @@ export interface Profile {
 	bloom: boolean;
 	occlusion: boolean;
 	samples: number;
+	/** Matières du sol : 0 une seule texture, 1 projetées, 2 détaillées de près. */
+	fineness: 0 | 1 | 2;
 	/** Part de la végétation affichée. */
 	plants: number;
 	distance: number;
@@ -53,6 +55,7 @@ export const PROFILES: Record<Level, Profile> = {
 		bloom: false,
 		occlusion: false,
 		samples: 0,
+		fineness: 0,
 		plants: 0.4,
 		distance: 0.6,
 		liveReflections: false,
@@ -64,6 +67,7 @@ export const PROFILES: Record<Level, Profile> = {
 		bloom: false,
 		occlusion: false,
 		samples: 0,
+		fineness: 1,
 		plants: 0.7,
 		distance: 0.85,
 		liveReflections: false,
@@ -75,6 +79,7 @@ export const PROFILES: Record<Level, Profile> = {
 		bloom: true,
 		occlusion: false,
 		samples: 4,
+		fineness: 2,
 		plants: 1,
 		distance: 1,
 		liveReflections: true,
@@ -86,6 +91,7 @@ export const PROFILES: Record<Level, Profile> = {
 		bloom: true,
 		occlusion: true,
 		samples: 4,
+		fineness: 2,
 		plants: 1,
 		distance: 1,
 		liveReflections: true,

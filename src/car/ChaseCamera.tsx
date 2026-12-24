@@ -79,7 +79,9 @@ function stageOf(id: SectionId): Stage {
 	const side = new Vector3(oz, 0, -ox);
 	const ground = groundAt(x, z);
 	const tall = id === "contact";
-	const [back, aside] = tall ? [10, -9] : [6.4, x > 1 ? -6 : 6];
+	const [back, aside] = tall
+		? [10, -9]
+		: [id === "noctalis" ? 8.2 : 6.4, x > 1 ? -6 : 6];
 	const stage = {
 		place: new Vector3(
 			x + ox * back,
@@ -100,6 +102,7 @@ const wantedPlace = new Vector3();
 const wantedAim = new Vector3();
 const heading = new Vector3();
 const sight = new Vector3();
+const turned = new Quaternion();
 
 const turnBetween = (from: number, to: number) =>
 	Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -495,8 +498,9 @@ export default function ChaseCamera({
 			camera.position.copy(goal.place).addScaledVector(goal.side, sway);
 			camera.lookAt(goal.aim);
 			camera.position.lerpVectors(r.from.place, camera.position, t);
-			camera.quaternion.slerpQuaternions(r.from.turn, camera.quaternion, t);
-			camera.fov = lerp(r.from.field, goal.field + (portrait ? 14 : 0), t);
+			turned.copy(r.from.turn).slerp(camera.quaternion, t);
+			camera.quaternion.copy(turned);
+			camera.fov = lerp(r.from.field, goal.field + (portrait ? 24 : 0), t);
 			camera.near = 0.35;
 			frame3D(t);
 			remember();

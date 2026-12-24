@@ -38,7 +38,7 @@ export function Tarmac({
 }: { x: number; z: number; width: number; depth: number; height: number }) {
 	const { level } = useGraphics();
 	const paving = useMemo(
-		() => tarmacMaterial(PROFILES[level].plants > 0.5),
+		() => tarmacMaterial(PROFILES[level].fineness),
 		[level],
 	);
 	useEffect(() => () => paving.dispose(), [paving]);

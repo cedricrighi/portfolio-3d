@@ -5,7 +5,7 @@ import { Triangles, type Vec3, cobbles, grain } from "./geometry";
 import { PADDOCK, ROADS, type Road, type Surface } from "./layout";
 import { clamp, noise } from "./noise";
 import { BRICK, WHITE } from "./palette";
-import { tarmacMaterial } from "./surfaces";
+import { type Fineness, tarmacMaterial } from "./surfaces";
 import { SAMPLES, type Sample, nextSample, terrainAt } from "./terrain";
 
 const PAVING: Record<Surface, string> = {
@@ -389,8 +389,8 @@ function guardRails() {
 	return { metal: metal.build(), barriers };
 }
 
-export default function Roads({ fine }: { fine: boolean }) {
-	const tarmac = useMemo(() => tarmacMaterial(fine), [fine]);
+export default function Roads({ fineness }: { fineness: Fineness }) {
+	const tarmac = useMemo(() => tarmacMaterial(fineness), [fineness]);
 	useEffect(() => () => tarmac.dispose(), [tarmac]);
 	const shapes = useMemo(
 		() => ({

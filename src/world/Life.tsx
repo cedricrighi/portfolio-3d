@@ -235,7 +235,7 @@ function beams() {
 					Math.sin(a) * radius * 0.7,
 					way * (far ? reach : 0.8),
 				);
-				const light = far ? 0 : 0.2;
+				const light = far ? 0 : 0.085;
 				color.push(light, light * 0.93, light * 0.74);
 			};
 			rim(i, false);

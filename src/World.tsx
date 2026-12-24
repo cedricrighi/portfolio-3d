@@ -142,6 +142,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 								found={found}
 								onFind={find}
 								plants={graphics.plants}
+								fineness={graphics.fineness}
 								distance={graphics.distance}
 							/>
 							<Car

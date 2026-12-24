@@ -23,7 +23,7 @@ import { Triangles, type Vec3, mix, plaster } from "./geometry";
 import { HARBOUR, VIEWPOINT, cliffAt, coastRadius } from "./layout";
 import { clamp, noise, seededRandom } from "./noise";
 import { LAND, WHITE } from "./palette";
-import { earthMaterial } from "./surfaces";
+import { type Fineness, earthMaterial } from "./surfaces";
 import { SEA_LEVEL, distanceToRoads, terrainAt } from "./terrain";
 
 // Le littoral : port, promenade, plage, rochers et belvédère.
@@ -591,7 +591,7 @@ function Boulders({
 	);
 }
 
-function Rocks({ fine }: { fine: boolean }) {
+function Rocks({ fineness }: { fineness: Fineness }) {
 	const rocks = useMemo(scatter, []);
 	const sectors = useMemo(() => {
 		const groups = Array.from({ length: SECTORS }, (): Rock[] => []);
@@ -602,15 +602,15 @@ function Rocks({ fine }: { fine: boolean }) {
 		return groups.filter((group) => group.length);
 	}, [rocks]);
 	const shapes = useMemo(
-		() => [2.1, 5.7, 9.4].map((seed) => rockShape(seed, fine ? 3 : 1)),
-		[fine],
+		() => [2.1, 5.7, 9.4].map((seed) => rockShape(seed, fineness + 1)),
+		[fineness],
 	);
 	const material = useMemo(
 		() =>
-			fine
-				? earthMaterial(true, true)
+			fineness
+				? earthMaterial(fineness, true)
 				: new MeshLambertMaterial({ vertexColors: true }),
-		[fine],
+		[fineness],
 	);
 	useEffect(
 		() => () => {
@@ -644,7 +644,7 @@ function Rocks({ fine }: { fine: boolean }) {
 	);
 }
 
-export default function Coast({ fine }: { fine: boolean }) {
+export default function Coast({ fineness }: { fineness: Fineness }) {
 	return (
 		<>
 			<Built make={harbour} map={plaster} />
@@ -653,7 +653,7 @@ export default function Coast({ fine }: { fine: boolean }) {
 			<Built make={promenadeLights} glow={[3.2, 2.7, 2]} />
 			<Built make={viewpoint} map={plaster} />
 			<Boats />
-			<Rocks fine={fine} />
+			<Rocks fineness={fineness} />
 			<RigidBody type="fixed" colliders={false}>
 				<CuboidCollider
 					args={[2.2, 1.6, 1.7]}

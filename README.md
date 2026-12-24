@@ -7,7 +7,8 @@ Mon portfolio, à visiter en voiture : une île du Sud, son circuit et un paddoc
 - Trois voitures au comportement différent, à personnaliser au garage
 - Une île avec un circuit, un col, un tunnel, un pont, un village et un port
 - Une carte qui guide vers les projets et les lieux
-- Cinq vues, du capot à l'habitacle
+- Cinq vues, dont un habitacle propre à chaque voiture, aux instruments fonctionnels
+- Le jour, la nuit, la pluie, et une île qui vit toute seule
 - Cinq secrets cachés sur l'île
 - Jouable au clavier et au doigt
 - Une version sans 3D, avec le même contenu
@@ -34,7 +35,9 @@ L'adresse « Network » s'ouvre sur un téléphone connecté au même wifi.
 | Le modèle de conduite | `src/car/handling.ts` |
 | Les vues et la caméra | `src/car/ChaseCamera.tsx` |
 | Les profils graphiques | `src/settings.ts` |
-| La lumière et les couleurs | `src/world/palette.ts` |
+| L'heure, la météo et les lampes | `src/world/light.ts` |
+| Les matières du sol | `src/world/surfaces.ts` |
+| Les habitacles | `src/car/Cockpit.tsx` |
 | Le son | `src/sound/engine.ts` |
 | Les secrets | `src/secrets.ts` |
 | Le plan de l'île et les routes | `src/world/layout.ts` |
@@ -48,4 +51,5 @@ L'adresse « Network » s'ouvre sur un téléphone connecté au même wifi.
 | C | Changer de vue |
 | M | Carte |
 | R | Revenir sur la route |
-| H | Aide |
+| H | Masquer l'interface |
+| ? | Aide |

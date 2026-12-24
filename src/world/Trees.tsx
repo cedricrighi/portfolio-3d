@@ -428,9 +428,24 @@ function lavender(spikes: number) {
 	]);
 }
 
+/** Feuillage moucheté : paquets de feuilles éclairés, creux sombres. */
+const MOTTLED = /* glsl */ `
+float leafy = smoothstep(34.0, 6.0, vFogDepth) * green;
+if (leafy > 0.01) {
+	vec2 leafAt = vLeaf.xz * 0.74 + vLeaf.y * vec2(0.63, 0.48) + vSeed * 7.0;
+	float clump = texture2D(detail, leafAt).b * 1.05 + texture2D(detail, leafAt * 0.31).a * 0.3 + 0.04;
+	diffuseColor.rgb *= mix(1.0, 0.46 + 0.95 * clump, leafy);
+}`;
+
 /** Le vent : chaque plante ondule à son rythme, plus fort vers la cime. */
 const wind = { value: 0 };
-function windy(strength: number, base: number, side: 0 | 2, shape = 0) {
+function windy(
+	leaves: boolean,
+	strength: number,
+	base: number,
+	side: 0 | 2,
+	shape = 0,
+) {
 	const material = new MeshLambertMaterial({ vertexColors: true, side });
 	material.onBeforeCompile = (shader) => {
 		shader.uniforms.wind = wind;
@@ -449,14 +464,8 @@ function windy(strength: number, base: number, side: 0 | 2, shape = 0) {
 			)
 			.replace(
 				"#include <map_fragment>",
-				`// Feuillage moucheté : paquets de feuilles éclairés, creux sombres.
-				float leafy = smoothstep(34.0, 6.0, vFogDepth) * ${shape > 0 ? "1.0" : "0.0"};
-				vec2 leafAt = vLeaf.xz * 0.74 + vLeaf.y * vec2(0.63, 0.48) + vSeed * 7.0;
-				vec4 leaves = texture2D(detail, leafAt);
-				vec4 boughs = texture2D(detail, leafAt * 0.31);
-				float clump = leaves.b * 1.05 + boughs.a * 0.3 + 0.04;
-				float green = step(vColor.r, vColor.g * 1.02);
-				diffuseColor.rgb *= mix(1.0, 0.46 + 0.95 * clump, leafy * green);`,
+				`float green = step(vColor.r, vColor.g * 1.02);
+				${leaves && shape > 0 ? MOTTLED : ""}`,
 			)
 			.replace(
 				"#include <opaque_fragment>",
@@ -488,7 +497,7 @@ function windy(strength: number, base: number, side: 0 | 2, shape = 0) {
 				transformed.z += bend * sin(gust * 1.4 + 1.7) * 0.4;`,
 			);
 	};
-	material.customProgramCacheKey = () => `vent${strength}${base}`;
+	material.customProgramCacheKey = () => `vent${strength}${base}${leaves}`;
 	return material;
 }
 
@@ -595,7 +604,13 @@ const LOW: Partial<Record<Kind, number>> = {
 export default function Trees({
 	share,
 	distance,
-}: { share: number; distance: number }) {
+	leafy,
+}: {
+	share: number;
+	distance: number;
+	/** Feuillage moucheté de près. */
+	leafy: boolean;
+}) {
 	const plants = useMemo(plant, []);
 	const batches = useMemo(() => split(plants), [plants]);
 	const shapes = useMemo((): Record<Kind, [BufferGeometry, BufferGeometry]> => {
@@ -613,19 +628,19 @@ export default function Trees({
 		};
 	}, []);
 	const materials = useMemo((): Record<Kind, MeshLambertMaterial> => {
-		const tree = windy(0.03, 1.6, 2, 0.11);
-		const low = windy(0.11, 0, 0);
+		const tree = windy(leafy, 0.03, 1.6, 2, 0.11);
+		const low = windy(leafy, 0.11, 0, 0);
 		return {
 			pine: tree,
 			olive: tree,
-			cypress: windy(0.034, 0.8, 2, 0.09),
-			palm: windy(0.05, 1.5, 2, 0.07),
-			bush: windy(0.06, 0.1, 0, 0.09),
-			lavender: windy(0.09, 0.1, 0),
+			cypress: windy(leafy, 0.034, 0.8, 2, 0.09),
+			palm: windy(leafy, 0.05, 1.5, 2, 0.07),
+			bush: windy(leafy, 0.06, 0.1, 0, 0.09),
+			lavender: windy(leafy, 0.09, 0.1, 0),
 			tuft: low,
 			flower: low,
 		};
-	}, []);
+	}, [leafy]);
 
 	useFrame((_, delta) => {
 		wind.value += Math.min(delta, 0.1);

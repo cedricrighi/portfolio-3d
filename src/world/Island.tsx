@@ -19,6 +19,7 @@ import Traffic from "./Traffic";
 import Trees from "./Trees";
 import { VILLAGE_CARS } from "./Village";
 import Works from "./Works";
+import type { Fineness } from "./surfaces";
 
 interface IslandProps {
 	garage: Garage;
@@ -27,6 +28,7 @@ interface IslandProps {
 	onFind: (id: SecretId) => void;
 	/** Part de la petite végétation, et distance où elle s'arrête. */
 	plants: number;
+	fineness: Fineness;
 	distance: number;
 }
 
@@ -38,6 +40,7 @@ export default function Island({
 	found,
 	onFind,
 	plants,
+	fineness,
 	distance,
 }: IslandProps) {
 	const { life } = useSettings();
@@ -45,19 +48,19 @@ export default function Island({
 		<>
 			<Sky />
 			<Sea />
-			<Ground fine={plants > 0.5} />
-			<Roads fine={plants > 0.5} />
+			<Ground fineness={fineness} />
+			<Roads fineness={fineness} />
 			<Works />
 			<Paddock />
 			<ParkedCars cars={PARKED} />
 			<Spots car={car} />
-			<Coast fine={plants > 0.5} />
+			<Coast fineness={fineness} />
 			<Places garage={garage} />
 			{life && <Birds />}
 			{life && <Traffic car={car} count={plants > 0.8 ? 3 : 2} />}
 			<LighthouseBeam />
 			<Rain />
-			<Trees share={plants} distance={distance} />
+			<Trees leafy={fineness > 1} share={plants} distance={distance} />
 			<Cones />
 			<Secrets car={car} found={found} onFind={onFind} />
 		</>

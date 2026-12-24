@@ -3,6 +3,7 @@ import { type RefObject, useMemo, useRef } from "react";
 import { type Group, type MeshBasicMaterial, Vector3 } from "three";
 import { drawTexture } from "./geometry";
 import { STATIONS } from "./layout";
+import { daylight } from "./light";
 import { clamp } from "./noise";
 import { groundAt } from "./terrain";
 
@@ -70,7 +71,7 @@ export default function Spots({ car }: { car: RefObject<Group | null> }) {
 			const distance = Math.hypot(spot.x - position.x, spot.z - position.z);
 			const near = clamp(1 - (distance - spot.reach) / 17);
 			const pulse = 0.82 + 0.18 * Math.sin(clock.elapsedTime * 2.6);
-			light.opacity = near * near * pulse * 0.6;
+			light.opacity = near * near * pulse * (0.6 - daylight.night * 0.36);
 		});
 	});
 

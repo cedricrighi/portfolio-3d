@@ -853,6 +853,17 @@ kbd {
 	display: block;
 }
 
+/* Sur une pédale, le nom reste dedans : il ne couvre pas le bouton du dessus. */
+.pedal small {
+	bottom: 7px;
+	padding: 1px 6px;
+	font-size: 0.68rem;
+}
+
+.touch[data-help] .pedal i {
+	margin-bottom: 18px;
+}
+
 .pedals button {
 	position: relative;
 }

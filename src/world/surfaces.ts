@@ -75,6 +75,9 @@ function patterns() {
 }
 export const detail = patterns();
 
+/** Richesse des matières : 0 pour Faible, 1 pour Moyen, 2 au-dessus. */
+export type Fineness = 0 | 1 | 2;
+
 const VARYINGS = /* glsl */ `
 varying vec3 vSpot;
 varying vec3 vSide;
@@ -166,9 +169,31 @@ function extended(
  * Terre, herbe, sable et roche. Le grain est projeté selon les trois axes, sinon
  * il s'étire sur les parois ; de près, chaque matière montre son propre relief.
  */
-export function earthMaterial(fine: boolean, instanced = false) {
+export function earthMaterial(fineness: Fineness, instanced = false) {
 	// Profil Faible : une seule lecture de texture.
-	if (!fine) return new MeshLambertMaterial({ vertexColors: true, map: grain });
+	if (fineness === 0)
+		return new MeshLambertMaterial({ vertexColors: true, map: grain });
+	if (fineness === 1)
+		return extended(
+			{ vertexColors: true, map: grain },
+			`terre simple${instanced}`,
+			{
+				pars: instanced ? "" : "attribute vec2 kind;",
+				vertex: instanced ? "" : "vKind = kind;",
+				color: /* glsl */ `
+			vec3 up = normalize(vSide);
+			vec3 face = pow(abs(up), vec3(5.0));
+			face /= face.x + face.y + face.z;
+			vec3 at = vSpot / 9.0;
+			diffuseColor.rgb *= texture2D(map, at.xz).rgb * face.y
+				+ texture2D(map, at.zy * vec2(1.0, 1.7)).rgb * face.x
+				+ texture2D(map, at.xy * vec2(1.0, 1.7)).rgb * face.z;
+			if (vKind.x > 0.05 && face.y > 0.5)
+				diffuseColor.rgb *= 1.0 + (texture2D(detail, vSpot.xz * 0.16).g - 0.5) * 0.24 * vKind.x * smoothstep(40.0, 8.0, vFogDepth);
+			diffuseColor.rgb *= 1.0 - ambiance.z * 0.3;`,
+				normal: "",
+			},
+		);
 	return extended({ vertexColors: true, map: grain }, `terre${instanced}`, {
 		pars: instanced ? "" : "attribute vec2 kind;",
 		vertex: instanced ? "" : "vKind = kind;",
@@ -211,8 +236,8 @@ export function earthMaterial(fine: boolean, instanced = false) {
 }
 
 /** Bitume : gravillons, reprises, fissures colmatées, et reflets quand il pleut. */
-export function tarmacMaterial(fine: boolean) {
-	if (!fine)
+export function tarmacMaterial(fineness: Fineness) {
+	if (fineness < 2)
 		return new MeshLambertMaterial({
 			vertexColors: true,
 			map: asphalt,
