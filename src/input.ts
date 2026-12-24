@@ -1,0 +1,65 @@
+// Clavier et tactile écrivent ici ; la voiture lit à chaque pas de physique.
+// Les codes désignent la position des touches : KeyW = Z sur un clavier AZERTY.
+
+const keys = new Set<string>();
+export const touch = { steer: 0, throttle: 0, drift: false };
+
+const DRIVING_KEYS = new Set([
+	"ArrowUp",
+	"ArrowDown",
+	"ArrowLeft",
+	"ArrowRight",
+	"KeyW",
+	"KeyA",
+	"KeyS",
+	"KeyD",
+	"Space",
+]);
+
+const held = (...codes: string[]) =>
+	codes.some((code) => keys.has(code)) ? 1 : 0;
+
+export interface CarInput {
+	throttle: number;
+	steer: number;
+	drift: boolean;
+}
+
+const clamp = (value: number) => Math.min(1, Math.max(-1, value));
+
+export function readInput(): CarInput {
+	return {
+		throttle: clamp(
+			held("ArrowUp", "KeyW") - held("ArrowDown", "KeyS") + touch.throttle,
+		),
+		steer: clamp(
+			held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA") + touch.steer,
+		),
+		drift: held("Space") === 1 || touch.drift,
+	};
+}
+
+export function listenToKeyboard(onReset: () => void) {
+	const down = (event: KeyboardEvent) => {
+		if (event.ctrlKey || event.metaKey || event.altKey) return;
+		// Un bouton qui a le focus garde sa barre d'espace.
+		if (event.code === "Space" && event.target instanceof HTMLButtonElement)
+			return;
+		if (event.code === "KeyR" && !event.repeat) onReset();
+		if (!DRIVING_KEYS.has(event.code)) return;
+		event.preventDefault();
+		keys.add(event.code);
+	};
+	const up = (event: KeyboardEvent) => keys.delete(event.code);
+	const clear = () => keys.clear();
+
+	window.addEventListener("keydown", down);
+	window.addEventListener("keyup", up);
+	window.addEventListener("blur", clear);
+	return () => {
+		window.removeEventListener("keydown", down);
+		window.removeEventListener("keyup", up);
+		window.removeEventListener("blur", clear);
+		clear();
+	};
+}

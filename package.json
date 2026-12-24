@@ -1,0 +1,28 @@
+{
+	"name": "portfolio-3d",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"scripts": {
+		"dev": "vite --host",
+		"build": "tsc --noEmit && vite build",
+		"check": "biome check src",
+		"preview": "vite preview"
+	},
+	"dependencies": {
+		"@react-three/fiber": "^9.8.2",
+		"@react-three/rapier": "^2.2.0",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"three": "^0.188.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^1.9.4",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@types/three": "^0.188.0",
+		"@vitejs/plugin-react": "^4.7.0",
+		"typescript": "~5.8",
+		"vite": "^6.4.6"
+	}
+}
