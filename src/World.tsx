@@ -1,6 +1,13 @@
 import { Canvas } from "@react-three/fiber";
 import { Physics } from "@react-three/rapier";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+	Suspense,
+	lazy,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import type { Group } from "three";
 import Car from "./car/Car";
 import ChaseCamera, { VIEWS } from "./car/ChaseCamera";
@@ -34,6 +41,10 @@ const nextView = () => {
 	const at = VIEWS.findIndex(({ id }) => id === settings.get().view);
 	updateSettings({ view: VIEWS[(at + 1) % VIEWS.length].id });
 };
+
+/** Adresse terminée par ?mesure : banc d'essai des profils sur l'appareil. */
+const MEASURING = new URLSearchParams(window.location.search).has("mesure");
+const Measure = lazy(() => import("./world/Measure"));
 
 export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
@@ -131,6 +142,11 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				<fog attach="fog" args={[HAZE, 40, 200 + 420 * graphics.distance]} />
 				<Daylight car={car} />
 				<SteadyFrames />
+				{MEASURING && (
+					<Suspense>
+						<Measure ready={ready} />
+					</Suspense>
+				)}
 				{graphics.bloom && (
 					<Effects occlusion={graphics.occlusion} samples={graphics.samples} />
 				)}

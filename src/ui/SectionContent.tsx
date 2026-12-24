@@ -1,5 +1,6 @@
 import type { Link, Section } from "../content";
 import Icon from "./Icon";
+import Picture from "./Picture";
 
 const Techs = ({ techs }: { techs: string[] }) => (
 	<ul className="techs">
@@ -46,12 +47,12 @@ export default function SectionContent({
 		<>
 			<h2 id={titleId}>{section.name}</h2>
 			{section.picture && (
-				<img
+				<Picture
 					className="picture"
 					src={section.picture}
 					alt={`Aperçu de ${section.name}`}
-					width="1120"
-					height="630"
+					width={1120}
+					height={630}
 				/>
 			)}
 			<p className="text">{section.text}</p>
@@ -66,7 +67,13 @@ export default function SectionContent({
 				>
 					<div className="screens">
 						{app.screens.map(({ src, alt }) => (
-							<img key={src} src={src} alt={alt} width="560" height="1215" />
+							<Picture
+								key={src}
+								src={src}
+								alt={alt}
+								width={560}
+								height={1215}
+							/>
 						))}
 					</div>
 					<div className="app-text">

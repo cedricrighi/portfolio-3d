@@ -40,6 +40,7 @@ L'adresse « Network » s'ouvre sur un téléphone connecté au même wifi.
 | Les habitacles | `src/car/Cockpit.tsx` |
 | Les suspensions et le contact au sol | `src/car/chassis.ts` |
 | Les chocs contre les murs | `src/car/bodywork.ts` |
+| Le banc d'essai des performances (adresse terminée par `?mesure`) | `src/world/Measure.tsx` |
 | Le son | `src/sound/engine.ts` |
 | Les secrets | `src/secrets.ts` |
 | Le plan de l'île et les routes | `src/world/layout.ts` |

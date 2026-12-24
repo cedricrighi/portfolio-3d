@@ -1647,3 +1647,20 @@ h3 {
 		display: none;
 	}
 }
+
+/* Banc d'essai (adresse terminée par ?mesure). */
+.measure {
+	position: fixed;
+	inset: 45% 12px auto;
+	z-index: 10;
+	margin: 0 auto;
+	padding: 14px;
+	width: fit-content;
+	max-width: calc(100% - 24px);
+	border-radius: var(--radius);
+	background: rgb(12 14 17 / 92%);
+	color: white;
+	font: 600 13px / 1.6 ui-monospace, monospace;
+	white-space: pre-wrap;
+	pointer-events: none;
+}

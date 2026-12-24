@@ -5,8 +5,9 @@ import {
 	RigidBody,
 } from "@react-three/rapier";
 import { type ReactNode, useEffect, useMemo } from "react";
-import { RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
+import { RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from "three";
 import { type SectionId, sectionById } from "../content";
+import { keepPicture } from "../pictures";
 import { PROFILES, useGraphics } from "../settings";
 import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
 import { PAINTS, type Parked } from "./ParkedCars";
@@ -19,8 +20,19 @@ import { tarmacMaterial } from "./surfaces";
 const DEPTH = 6;
 const FLOOR = 0.028;
 
+/** Passe par les visuels gardés en mémoire, partagés avec les fiches. */
+class PictureLoader extends TextureLoader {
+	load(...[url, onLoad, , onError]: Parameters<TextureLoader["load"]>) {
+		const texture = new Texture<HTMLImageElement>();
+		keepPicture(url).then((local) =>
+			super.load(local, onLoad, undefined, onError),
+		);
+		return texture;
+	}
+}
+
 function usePicture(url: string) {
-	const texture = useLoader(TextureLoader, url);
+	const texture = useLoader(PictureLoader, url);
 	texture.colorSpace = SRGBColorSpace;
 	texture.anisotropy = 4;
 	return texture;
