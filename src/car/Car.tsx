@@ -33,6 +33,10 @@ const STEP = 1 / 60;
 const GRAVITY = 9.81;
 /** Pente au-delà de laquelle la voiture bute au lieu de grimper. */
 const TOO_STEEP = 0.62;
+/** Hauteur au-dessus du sol à partir de laquelle les roues ne portent plus. */
+const AIRBORNE = 0.22;
+/** Élan vertical maximal en haut d'une bosse (m/s). */
+const MAX_LEAP = 1.6;
 const beam = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 const quaternion = new Quaternion();
@@ -64,6 +68,7 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 	/** Ce que la physique transmet à l'affichage. */
 	const contact = useRef({
 		fall: 0,
+		climb: 0,
 		landing: 0,
 		travel: [0, 0, 0, 0],
 		spin: 0,
@@ -81,6 +86,7 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 		Object.assign(dynamics.current, restingCar());
 		Object.assign(contact.current, {
 			fall: 0,
+			climb: 0,
 			landing: 0,
 			forward: 0,
 			lateral: 0,
@@ -136,16 +142,26 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 			rr - middle - slopeForward * wheels.rear + slopeSide * wheels.side,
 		];
 
-		// Le sol se dérobe plus vite que la gravité ? La voiture décolle.
-		const follow = clamp((middle - position.y) / STEP, -40, 14);
-		const falling = link.fall - GRAVITY * STEP;
-		const flying = falling > follow + 0.9;
+		// La voiture suit la pente, et rattrape les marches en douceur : un
+		// rebord se grimpe, il ne lance pas la voiture en l'air.
+		const gap = middle - position.y;
+		const climb = slopeForward * state.forward + slopeSide * state.lateral;
+		link.climb +=
+			(clamp(climb, -8, 8) - link.climb) * (1 - Math.exp(-7 * STEP));
+		const follow = clamp(climb, -8, 8) + clamp(gap * 16, -6, 4);
+		// Seul l'élan pris sur une vraie pente compte, jamais celui d'une marche.
+		const falling =
+			Math.min(link.fall, clamp(link.climb, 0, MAX_LEAP)) - GRAVITY * STEP;
+		link.fall = Math.max(follow, falling);
+		const flying = falling > follow && gap < -AIRBORNE;
 		if (state.airborne && !flying) {
-			link.landing = Math.max(0, follow - falling);
+			link.landing = clamp(follow - falling, 0, 4);
 			state.impact = Math.max(state.impact, link.landing);
 		}
 		state.airborne = flying;
-		link.fall = flying ? falling : follow;
+		// Pendant le rattrapage, les roues épousent déjà le sol.
+		const reach = clamp(gap, -0.07, 0.09);
+		link.travel = link.travel.map((travel) => travel + reach);
 		if (!flying) state.slope = { forward: slopeForward, side: slopeSide };
 
 		// On repart de la vitesse réelle, pour que les chocs comptent.
@@ -261,7 +277,7 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 										0.66,
 										halfLength(spec) - 0.12,
 									]}
-									scale={0.8}
+									scale={[0.3, 0.16, 1]}
 								>
 									<spriteMaterial
 										map={halo}

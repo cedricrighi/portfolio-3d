@@ -387,9 +387,10 @@ vec3 lampLight(vec3 here, vec3 facing) {
 		float reach = length(ray);
 		ray /= max(reach, 0.001);
 		vec3 axis = (viewMatrix * vec4(beamDir, 0.0)).xyz;
-		float cone = smoothstep(0.86, 0.985, dot(ray, axis));
-		float fall = 1.0 / (1.0 + reach * reach * 0.006) * smoothstep(62.0, 24.0, reach);
-		sum += vec3(1.0, 0.95, 0.86) * 5.2 * cone * fall * (0.16 + max(dot(facing, -ray), 0.0)) * ambiance.y;
+		float cone = smoothstep(0.8, 0.995, dot(ray, axis));
+		cone *= cone;
+		float fall = 1.0 / (1.0 + reach * reach * 0.006) * smoothstep(62.0, 24.0, reach) * smoothstep(0.5, 9.0, reach);
+		sum += vec3(1.0, 0.95, 0.87) * 4.4 * cone * fall * (0.16 + max(dot(facing, -ray), 0.0)) * ambiance.y;
 	}
 	return sum;
 }`;

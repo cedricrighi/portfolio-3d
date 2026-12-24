@@ -14,7 +14,7 @@ import {
 } from "three";
 import { useDaylight } from "./Daylight";
 import { PAINTS, carShapes } from "./ParkedCars";
-import { drawTexture } from "./geometry";
+import { glowTexture } from "./geometry";
 import { shared } from "./light";
 import { clamp, lerp } from "./noise";
 import { SAMPLES, type Sample } from "./terrain";
@@ -39,15 +39,7 @@ const basis = new Matrix4();
 const turn = new Quaternion();
 
 /** Halo rond d'un phare, partagé par toutes les voitures. */
-export const halo = drawTexture(64, 64, (c) => {
-	const fade = c.createRadialGradient(32, 32, 1, 32, 32, 32);
-	fade.addColorStop(0, "rgb(255 255 255 / 100%)");
-	fade.addColorStop(0.16, "rgb(255 255 255 / 80%)");
-	fade.addColorStop(0.4, "rgb(255 255 255 / 20%)");
-	fade.addColorStop(1, "rgb(255 255 255 / 0%)");
-	c.fillStyle = fade;
-	c.fillRect(0, 0, 64, 64);
-});
+export const halo = glowTexture();
 
 /** Point de la voie de droite, à une distance donnée le long du circuit. */
 function follow(at: number) {
@@ -174,15 +166,15 @@ export default function Traffic({
 				visible={false}
 			>
 				{[-0.6, 0.6].flatMap((x) => [
-					<sprite key={`av${x}`} position={[x, 0.66, 2.02]} scale={0.95}>
+					<sprite key={`av${x}`} position={[x, 0.66, 2.02]} scale={0.42}>
 						<spriteMaterial
 							map={halo}
-							color={[2.4, 2.2, 1.8]}
+							color={[1.5, 1.4, 1.2]}
 							blending={AdditiveBlending}
 							depthWrite={false}
 						/>
 					</sprite>,
-					<sprite key={`ar${x}`} position={[x, 0.84, -2.08]} scale={0.62}>
+					<sprite key={`ar${x}`} position={[x, 0.84, -2.08]} scale={0.42}>
 						<spriteMaterial
 							map={halo}
 							color={[1.9, 0.16, 0.1]}

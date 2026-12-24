@@ -86,6 +86,8 @@ varying vec2 vKind;`;
 /** Relief d'un motif : l'éclairage réagit aux creux, sans carte de normales. */
 const RELIEF = /* glsl */ `
 vec3 carve(vec3 normal, float height, float depth) {
+	// Rasant, le faisceau des phares ferait ressortir chaque creux.
+	depth *= 1.0 - 0.85 * ambiance.y;
 	vec3 dx = dFdx(-vViewPosition);
 	vec3 dy = dFdy(-vViewPosition);
 	vec3 r1 = cross(dy, normal);

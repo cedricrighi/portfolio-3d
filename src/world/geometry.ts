@@ -3,6 +3,8 @@ import {
 	BufferGeometry,
 	CanvasTexture,
 	Color,
+	DataTexture,
+	LinearFilter,
 	RepeatWrapping,
 	SRGBColorSpace,
 } from "three";
@@ -191,6 +193,26 @@ export function drawTexture(
 	const texture = new CanvasTexture(canvas);
 	texture.colorSpace = SRGBColorSpace;
 	texture.anisotropy = 4;
+	return texture;
+}
+
+/**
+ * Lueur ronde, calculée point par point : passé par un canvas, un dégradé très
+ * transparent se couvre de points colorés dans Safari.
+ */
+export function glowTexture(size = 64) {
+	const data = new Uint8Array(size * size * 4);
+	const middle = (size - 1) / 2;
+	for (let i = 0; i < size * size; i++) {
+		const x = ((i % size) - middle) / middle;
+		const y = (Math.floor(i / size) - middle) / middle;
+		const edge = Math.max(0, 1 - Math.hypot(x, y));
+		data.set([255, 255, 255, 255 * edge ** 2.4], i * 4);
+	}
+	const texture = new DataTexture(data, size, size);
+	texture.magFilter = LinearFilter;
+	texture.minFilter = LinearFilter;
+	texture.needsUpdate = true;
 	return texture;
 }
 
