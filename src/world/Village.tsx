@@ -1,15 +1,8 @@
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color, RepeatWrapping } from "three";
-import {
-	Builder,
-	Built,
-	PAINTS,
-	bench,
-	lamp,
-	lampGlow,
-	parkedCar,
-} from "./Builder";
+import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
+import { PAINTS, type Parked } from "./ParkedCars";
 import { type Vec3, drawTexture, plaster } from "./geometry";
 import { VILLAGE } from "./layout";
 import { terrainAt } from "./terrain";
@@ -295,6 +288,23 @@ function chapel(b: Builder) {
 
 const LAMPS = [-14, -7.6, 7.4, 15.2];
 
+/** Voitures garées le long de la rue. */
+const KERBSIDE = [
+	[-15.6, -3.9],
+	[16.6, 3.9],
+	[21.5, 3.9],
+];
+export const VILLAGE_CARS: Parked[] = KERBSIDE.map(([along, across], i) => {
+	const { x, z } = spot(along, across);
+	return {
+		x,
+		y: terrainAt(x, z) + 0.05,
+		z,
+		turn: STREET,
+		paint: PAINTS[(i * 2 + 1) % PAINTS.length],
+	};
+});
+
 function build() {
 	const b = new Builder();
 	for (const house of HOUSES) {
@@ -360,17 +370,6 @@ function build() {
 		const { x, z } = spot(along, i % 2 ? 3.6 : -3.6);
 		lamp(b.at(x, VILLAGE.y, z, facing(i % 2 ? 1 : -1)), 4.2);
 	});
-	for (const [along, across] of [
-		[-15.6, -3.9],
-		[16.6, 3.9],
-		[21.5, 3.9],
-	]) {
-		const { x, z } = spot(along, across);
-		parkedCar(
-			b.at(x, terrainAt(x, z) + 0.05, z, STREET),
-			PAINTS[Math.abs(Math.round(along)) % PAINTS.length],
-		);
-	}
 	return b.build();
 }
 
@@ -418,11 +417,9 @@ export default function Village() {
 				{LAMPS.map((along, i) =>
 					box(along, i % 2 ? 3.6 : -3.6, [0.13, 2, 0.13]),
 				)}
-				{[
-					[-15.6, -3.9],
-					[16.6, 3.9],
-					[21.5, 3.9],
-				].map(([along, across]) => box(along, across, [0.86, 0.8, 2], STREET))}
+				{KERBSIDE.map(([along, across]) =>
+					box(along, across, [0.86, 0.8, 2], STREET),
+				)}
 			</RigidBody>
 		</>
 	);

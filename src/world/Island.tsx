@@ -5,7 +5,8 @@ import type { SecretId } from "../secrets";
 import Coast from "./Coast";
 import Cones from "./Cones";
 import Ground from "./Ground";
-import Paddock from "./Paddock";
+import Paddock, { PADDOCK_CARS } from "./Paddock";
+import ParkedCars from "./ParkedCars";
 import Places from "./Places";
 import Roads from "./Road";
 import Sea from "./Sea";
@@ -13,6 +14,7 @@ import Secrets from "./Secrets";
 import Sky from "./Sky";
 import Spots from "./Spots";
 import Trees from "./Trees";
+import { VILLAGE_CARS } from "./Village";
 import Works from "./Works";
 
 interface IslandProps {
@@ -24,6 +26,8 @@ interface IslandProps {
 	plants: number;
 	distance: number;
 }
+
+const PARKED = [...PADDOCK_CARS, ...VILLAGE_CARS];
 
 export default function Island({
 	garage,
@@ -41,6 +45,7 @@ export default function Island({
 			<Roads />
 			<Works />
 			<Paddock />
+			<ParkedCars cars={PARKED} />
 			<Spots car={car} />
 			<Coast />
 			<Places garage={garage} />

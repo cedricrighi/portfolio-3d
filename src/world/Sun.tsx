@@ -45,7 +45,8 @@ export default function Sun({
 				shadow-camera-top={42}
 				shadow-camera-bottom={-42}
 				shadow-camera-far={110}
-				shadow-normalBias={0.05}
+				shadow-normalBias={0.09}
+				shadow-bias={-0.0004}
 			/>
 		</>
 	);

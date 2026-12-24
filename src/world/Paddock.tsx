@@ -7,15 +7,8 @@ import {
 import { type ReactNode, useMemo } from "react";
 import { RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
 import { type SectionId, sectionById } from "../content";
-import {
-	Builder,
-	Built,
-	PAINTS,
-	bench,
-	lamp,
-	lampGlow,
-	parkedCar,
-} from "./Builder";
+import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
+import { PAINTS, type Parked } from "./ParkedCars";
 import {
 	Triangles,
 	asphalt,
@@ -408,18 +401,30 @@ const WALLS: [number, number][] = [
 	[22, 16],
 ];
 
+/** Les invités, et la voiture en vitrine chez CarFinder. */
+export const PADDOCK_CARS: Parked[] = [
+	...GUESTS.map(([x, paint]) => ({
+		x,
+		y: FLOOR,
+		z: GUEST_Z,
+		turn: 0,
+		paint: PAINTS[paint],
+	})),
+	...STANDS.filter(({ id }) => id === "carfinder").map(({ x, z, turn }) => ({
+		x: x + 3.1 * Math.cos(turn) + 0.5 * Math.sin(turn),
+		y: 0.32,
+		z: z - 3.1 * Math.sin(turn) + 0.5 * Math.cos(turn),
+		turn,
+		paint: "#7d3a2e",
+	})),
+];
+
 function structures() {
 	const b = new Builder();
 	for (const { x, z, turn, width, id, color } of STANDS) {
 		b.at(x, 0, z, turn);
 		frame(b, width);
 		FURNITURE[id]?.(b, width);
-		if (id === "carfinder") {
-			const s = Math.sin(turn);
-			const c = Math.cos(turn);
-			b.at(x + 3.1 * c + 0.5 * s, 0.32, z - 3.1 * s + 0.5 * c, turn);
-			parkedCar(b, "#c9b25c");
-		}
 		// Totem au bord du stand, à la couleur du projet.
 		b.at(x, 0, z, turn);
 		b.box([width / 2 + 0.75, 0, DEPTH / 2 + 0.6], [0.5, 2.5, 0.16], STEEL);
@@ -444,8 +449,6 @@ function structures() {
 		b.tube([0, 2.3, 0], 0.34, 0, 1.7, "#566c3f", 9);
 	}
 	for (const [x, z, turn] of LAMPS) lamp(b.at(x, 0, z, turn), 5.6);
-	for (const [x, paint] of GUESTS)
-		parkedCar(b.at(x, FLOOR, GUEST_Z), PAINTS[paint]);
 	for (const [x, length] of WALLS) {
 		b.at(x, 0, 84.6);
 		b.box([0, 0, 0], [length, 0.85, 0.3], PALE);
