@@ -2,9 +2,9 @@ import type { CarInput } from "../input";
 
 // Tous les réglages de conduite sont ici. Unités : mètres, secondes, radians.
 export const HANDLING = {
-	maxSpeed: 25,
+	maxSpeed: 19.5,
 	maxReverse: 8,
-	acceleration: 15,
+	acceleration: 12,
 	braking: 30,
 	reverseAcceleration: 9,
 	coasting: 5,
@@ -20,8 +20,8 @@ export const HANDLING = {
 	/** Part de la glisse rendue en vitesse à la sortie du dérapage. */
 	driftBoost: 0.9,
 	/** Dérapage : il se tient tout seul, la direction ne fait que serrer ou élargir. */
-	driftMinSpeed: 6,
-	driftMaxSpeed: 22,
+	driftMinSpeed: 5,
+	driftMaxSpeed: 17.5,
 	driftAngle: 0.52,
 	driftTurnWide: 0.35,
 	driftTurnNeutral: 1.05,
