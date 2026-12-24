@@ -28,15 +28,15 @@ export default function Cones() {
 			/>
 			<mesh position={[0, 0.04, 0]} castShadow>
 				<boxGeometry args={[0.56, 0.08, 0.56]} />
-				<meshLambertMaterial color="#e8622c" />
+				<meshLambertMaterial color="#2a2c2e" />
 			</mesh>
 			<mesh position={[0, 0.43, 0]} castShadow>
-				<cylinderGeometry args={[0.05, 0.22, 0.7, 8]} />
-				<meshLambertMaterial color="#f0702f" flatShading />
+				<cylinderGeometry args={[0.05, 0.22, 0.7, 20]} />
+				<meshLambertMaterial color="#c95f2f" />
 			</mesh>
 			<mesh position={[0, 0.46, 0]}>
-				<cylinderGeometry args={[0.112, 0.168, 0.2, 8]} />
-				<meshLambertMaterial color="#fff7ea" flatShading />
+				<cylinderGeometry args={[0.112, 0.168, 0.2, 20]} />
+				<meshLambertMaterial color="#e9e5db" />
 			</mesh>
 		</RigidBody>
 	));

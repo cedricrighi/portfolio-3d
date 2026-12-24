@@ -1,132 +1,108 @@
-import { useFrame } from "@react-three/fiber";
 import {
 	CuboidCollider,
 	CylinderCollider,
 	RigidBody,
 } from "@react-three/rapier";
-import { useMemo, useRef } from "react";
-import type { Mesh } from "three";
-import { Triangles, type Vec3 } from "./geometry";
-import { COAST_STEPS, HILL, coastRadius, seededRandom } from "./layout";
+import { useMemo } from "react";
+import { Color } from "three";
+import { grain, grid, mix, noise } from "./geometry";
+import { COAST_STEPS, HILL, coastRadius } from "./layout";
+import { LAND } from "./palette";
 
-const angleOf = (i: number) => (i / COAST_STEPS) * Math.PI * 2 - Math.PI;
-
-function ring(
-	triangles: Triangles,
-	inner: (angle: number) => [number, number],
-	outer: (angle: number) => [number, number],
-	color: string,
-) {
-	const at = (i: number, edge: typeof inner): Vec3 => {
-		const angle = angleOf(i);
-		const [radius, height] = edge(angle);
-		return [Math.cos(angle) * radius, height, Math.sin(angle) * radius];
-	};
-	for (let i = 0; i < COAST_STEPS; i++)
-		triangles.quad(
-			at(i, inner),
-			at(i + 1, inner),
-			at(i + 1, outer),
-			at(i, outer),
-			color,
-		);
+/** Herbe rase, plus sèche ou plus verte selon les endroits. */
+function meadow(x: number, z: number) {
+	const patch =
+		noise(x * 0.035 + 40, z * 0.035) * 0.7 + noise(x * 0.12, z * 0.12) * 0.3;
+	return mix(LAND.deep, LAND.grass, patch * 2).lerp(
+		new Color(LAND.dry),
+		Math.min(1, Math.max(0, patch * 2.4 - 1)),
+	);
 }
 
 const beach = (angle: number) => 9 + Math.sin(angle * 7) * 2.5;
 
+/** Anneaux d'herbe, de plus en plus serrés vers la plage. */
+const MEADOW = Array.from({ length: 24 }, (_, i) => (i / 23) ** 0.8);
+/** Part de plage déjà traversée. Au-delà de 1, le sable plonge sous l'eau. */
+const SHORE: [number, number][] = [
+	[0.25, 0.02],
+	[0.6, 0.02],
+	[1, -0.05],
+	[1.35, -0.75],
+	[2, -2.6],
+];
+
 function landGeometry() {
-	const land = new Triangles();
-	const grass = (angle: number): [number, number] => [
-		coastRadius(angle) - beach(angle),
-		0,
-	];
-	const shore = (angle: number): [number, number] => [coastRadius(angle), 0];
-	const seabed = (angle: number): [number, number] => [
-		coastRadius(angle) + 9,
-		-2.4,
-	];
-	ring(land, () => [0, 0], grass, "#93c95f");
-	ring(land, grass, shore, "#f3dda6");
-	ring(land, shore, seabed, "#e6cb8d");
-	return land.build();
-}
-
-function shallowsGeometry(from: number, to: number, color: string) {
-	const water = new Triangles();
-	ring(
-		water,
-		(angle) => [coastRadius(angle) + from + Math.sin(angle * 23) * 0.5, 0],
-		(angle) => [coastRadius(angle) + to + Math.sin(angle * 17) * 0.7, 0],
-		color,
-	);
-	return water.build();
-}
-
-function hillGeometry() {
-	const hill = new Triangles();
-	const random = seededRandom(5);
-	const sides = 18;
-	const levels = [
-		[1, 0],
-		[0.84, 4.5],
-		[0.62, 10.5],
-		[0.4, 17],
-		[0.2, 22],
-		[0, 25],
-	];
-	const colors = ["#7fb653", "#74aa4c", "#a89a78", "#b9ab88", "#c9bd9c"];
-	const points = levels.map(([scale, height]) =>
-		Array.from({ length: sides }, (_, i): Vec3 => {
-			const angle = (i / sides) * Math.PI * 2;
-			const jitter = scale === 1 || scale === 0 ? 1 : 0.88 + random() * 0.24;
-			const radius = HILL.radius * scale * jitter;
-			return [
-				Math.cos(angle) * radius,
-				height + (scale > 0 && scale < 1 ? (random() - 0.5) * 2.4 : 0),
-				Math.sin(angle) * radius,
-			];
-		}),
-	);
-	for (let level = 0; level < levels.length - 1; level++)
-		for (let i = 0; i < sides; i++) {
-			const next = (i + 1) % sides;
-			hill.quad(
-				points[level][i],
-				points[level + 1][i],
-				points[level + 1][next],
-				points[level][next],
-				colors[level],
-			);
+	return grid(MEADOW.length + SHORE.length, COAST_STEPS, (row, column) => {
+		const angle = (column / COAST_STEPS) * Math.PI * 2 - Math.PI;
+		const coast = coastRadius(angle);
+		const start = coast - beach(angle);
+		if (row < MEADOW.length) {
+			const radius = MEADOW[row] * start;
+			const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+			const color = meadow(x, z);
+			if (row === MEADOW.length - 1) color.lerp(new Color(LAND.sand), 0.45);
+			return { point: [x, 0, z], color };
 		}
-	return hill.build();
+		const [share, height] = SHORE[row - MEADOW.length];
+		const radius = start + share * beach(angle);
+		return {
+			point: [Math.cos(angle) * radius, height, Math.sin(angle) * radius],
+			color: mix(LAND.sand, LAND.wet, (share - 0.85) * 3),
+		};
+	});
+}
+
+const HILL_ROWS = 22;
+const HILL_SIDES = 56;
+
+/** Un piton calcaire, couvert de garrigue à sa base. */
+function hillGeometry() {
+	/** Bosse arrondie, nulle au-delà de son rayon. */
+	const dome = (x: number, z: number, radius: number) =>
+		Math.max(0, 1 - (x * x + z * z) / radius ** 2) ** 1.7;
+	const height = (x: number, z: number) => {
+		const away = Math.min(1, Math.hypot(x, z) / HILL.radius);
+		const cover = Math.min(1, (1 - away) * 3.5);
+		const crest = 1 - Math.abs(noise(x * 0.08 + 7, z * 0.08 + 3) * 2 - 1);
+		const detail = noise(x * 0.3, z * 0.3 + 20) - 0.5;
+		return (
+			cover *
+			(Math.max(dome(x + 6, z + 1, 27) * 17, dome(x - 10, z - 3, 22) * 12) +
+				crest * 5.5 +
+				detail * 3)
+		);
+	};
+	return grid(HILL_ROWS, HILL_SIDES, (row, column) => {
+		const angle = (column / HILL_SIDES) * Math.PI * 2;
+		const radius = (row / (HILL_ROWS - 1)) * HILL.radius;
+		const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+		const y = height(x, z);
+		const slope = Math.hypot(
+			height(x + 0.8, z) - height(x - 0.8, z),
+			height(x, z + 0.8) - height(x, z - 0.8),
+		);
+		const rocky =
+			(y - 7) / 9 + (slope - 1.6) * 0.45 + (noise(x * 0.25, z * 0.25) - 0.5);
+		const rock = mix(LAND.cliff, LAND.rock, noise(x * 0.18, y * 0.7) * 1.3);
+		return {
+			point: [x, y, z],
+			color: meadow(x + HILL.x, z + HILL.z).lerp(
+				rock,
+				Math.min(1, Math.max(0, rocky)),
+			),
+		};
+	});
 }
 
 export default function Ground() {
 	const land = useMemo(landGeometry, []);
 	const hill = useMemo(hillGeometry, []);
-	const shallows = useMemo(() => shallowsGeometry(2, 17, "#63d3d6"), []);
-	const foam = useMemo(() => shallowsGeometry(4.2, 5.3, "#f4fcfa"), []);
-	const foamMesh = useRef<Mesh>(null);
-
-	useFrame(({ clock }) => {
-		const wave = Math.sin(clock.elapsedTime * 0.8);
-		foamMesh.current?.scale.set(1 + wave * 0.006, 1, 1 + wave * 0.006);
-	});
 
 	return (
 		<>
-			<mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.95, 0]}>
-				<circleGeometry args={[900, 48]} />
-				<meshLambertMaterial color="#2fb9cc" />
-			</mesh>
-			<mesh geometry={shallows} position={[0, -0.88, 0]}>
-				<meshLambertMaterial vertexColors side={2} />
-			</mesh>
-			<mesh geometry={foam} position={[0, -0.8, 0]} ref={foamMesh}>
-				<meshLambertMaterial vertexColors side={2} />
-			</mesh>
 			<mesh geometry={land} receiveShadow>
-				<meshLambertMaterial vertexColors side={2} />
+				<meshLambertMaterial vertexColors map={grain} side={2} />
 			</mesh>
 			<mesh
 				geometry={hill}
@@ -134,7 +110,7 @@ export default function Ground() {
 				castShadow
 				receiveShadow
 			>
-				<meshLambertMaterial vertexColors side={2} />
+				<meshLambertMaterial vertexColors map={grain} side={2} />
 			</mesh>
 			<RigidBody type="fixed" colliders={false}>
 				<CuboidCollider args={[200, 0.5, 200]} position={[0, -0.5, 0]} />

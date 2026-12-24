@@ -205,7 +205,7 @@ export const STANDS: {
 	{
 		id: "noctalis",
 		name: "Noctalis",
-		color: "#0b4f9e",
+		color: "#2f5f93",
 		x: 0,
 		z: 45,
 		turn: 0,
@@ -214,7 +214,7 @@ export const STANDS: {
 	{
 		id: "desktop-polo",
 		name: "Desktop Polo",
-		color: "#1f5fb8",
+		color: "#5f84a6",
 		x: -16.5,
 		z: 46.5,
 		turn: 0.18,
@@ -223,7 +223,7 @@ export const STANDS: {
 	{
 		id: "geocode",
 		name: "Géocode",
-		color: "#1f7a5c",
+		color: "#5b8a74",
 		x: 16.5,
 		z: 46.5,
 		turn: -0.18,
@@ -232,7 +232,7 @@ export const STANDS: {
 	{
 		id: "carfinder",
 		name: "CarFinder",
-		color: "#c93a2c",
+		color: "#9c3f31",
 		x: -29.5,
 		z: 50.5,
 		turn: 0.42,
@@ -241,7 +241,7 @@ export const STANDS: {
 	{
 		id: "systeme-solaire",
 		name: "Système solaire",
-		color: "#232a5c",
+		color: "#b08a48",
 		x: 29.5,
 		z: 50.5,
 		turn: -0.42,

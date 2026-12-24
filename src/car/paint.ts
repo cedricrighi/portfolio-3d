@@ -310,12 +310,12 @@ export function plateTexture() {
 		ctx.fillRect(7, 7, 44, 96);
 		ctx.fillRect(461, 7, 44, 96);
 		ctx.fillStyle = "#ffffff";
-		ctx.font = '700 26px "Nunito Variable", system-ui, sans-serif';
+		ctx.font = '700 26px "Archivo Variable", system-ui, sans-serif';
 		ctx.textAlign = "center";
 		ctx.fillText("F", 29, 90);
 		ctx.fillText("11", 483, 90);
 		ctx.fillStyle = "#15181c";
-		ctx.font = '800 82px "Nunito Variable", system-ui, sans-serif';
+		ctx.font = '800 82px "Archivo Variable", system-ui, sans-serif';
 		ctx.textBaseline = "middle";
 		ctx.fillText("CÉDRIC", 256, 62);
 	}

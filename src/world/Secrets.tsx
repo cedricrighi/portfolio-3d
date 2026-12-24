@@ -52,7 +52,7 @@ function TennisBall() {
 		<group position={[0, 0.45, 0]} rotation={[0.4, 0, 0.3]}>
 			<mesh castShadow>
 				<sphereGeometry args={[0.45, 28, 18]} />
-				<meshLambertMaterial color="#d3e63a" />
+				<meshLambertMaterial color="#c3cf4d" />
 			</mesh>
 			<mesh>
 				<tubeGeometry args={[seam, 120, 0.018, 6, true]} />
@@ -217,10 +217,10 @@ const gamepad = (() => {
 })();
 
 const BUTTONS: [number, number, string][] = [
-	[0.36, 0.13, "#f0b23c"],
-	[0.44, 0.05, "#e2493b"],
-	[0.36, -0.03, "#46a75c"],
-	[0.28, 0.05, "#2f7fc4"],
+	[0.36, 0.13, "#c99a45"],
+	[0.44, 0.05, "#a8483b"],
+	[0.36, -0.03, "#5f8a63"],
+	[0.28, 0.05, "#4b7596"],
 ];
 
 function Gamepad() {
@@ -333,8 +333,8 @@ function Hidden({
 	return (
 		<group ref={place} position={[secret.x, 0, secret.z]}>
 			<mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-				<ringGeometry args={[0.85, 1, 32]} />
-				<meshBasicMaterial color="#ffe27a" transparent opacity={0.75} />
+				<ringGeometry args={[0.92, 1, 48]} />
+				<meshBasicMaterial color="#e6c987" transparent opacity={0.7} />
 			</mesh>
 			<group ref={model}>
 				<Model />

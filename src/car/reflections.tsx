@@ -30,9 +30,9 @@ function simpleSky(gl: WebGLRenderer) {
 	if (known) return known;
 	const scene = new Scene();
 	for (const [color, from, size] of [
-		["#ffffff", 0, 0.5],
-		["#9fdcf5", 0.5, 0.9],
-		["#e8f7fb", 1.4, 0.16],
+		["#e4e6e4", 0, 0.5],
+		["#9dbccb", 0.5, 0.9],
+		["#dcdcd3", 1.4, 0.16],
 		["#56615c", 1.56, 1.6],
 	] as const)
 		scene.add(

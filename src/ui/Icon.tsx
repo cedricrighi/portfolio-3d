@@ -22,7 +22,7 @@ export default function Icon({ name }: { name: IconName }) {
 			height="20"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth="2.4"
+			strokeWidth="1.8"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			aria-hidden="true"

@@ -7,7 +7,9 @@ import Ground from "./Ground";
 import Paddock from "./Paddock";
 import Places from "./Places";
 import Roads from "./Road";
+import Sea from "./Sea";
 import Secrets from "./Secrets";
+import Sky from "./Sky";
 import Trees from "./Trees";
 
 interface IslandProps {
@@ -20,6 +22,8 @@ interface IslandProps {
 export default function Island({ garage, car, found, onFind }: IslandProps) {
 	return (
 		<>
+			<Sky />
+			<Sea />
 			<Ground />
 			<Roads />
 			<Paddock />

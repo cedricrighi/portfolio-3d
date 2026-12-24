@@ -1,6 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useMemo, useRef } from "react";
 import { type DirectionalLight, type Group, Object3D, Vector3 } from "three";
+import { SUN, SUNLIGHT } from "./palette";
 
 const position = new Vector3();
 
@@ -19,18 +20,18 @@ export default function Sun({ car }: { car: RefObject<Group | null> }) {
 			Math.round(position.z / 2) * 2,
 		);
 		target.position.copy(position);
-		light.current.position.copy(position).add({ x: -20, y: 36, z: 24 });
+		light.current.position.copy(position).add(SUN);
 	});
 
 	return (
 		<>
-			<hemisphereLight args={["#e6f6ff", "#c9b98a", 2.1]} />
+			<hemisphereLight args={["#d5e2ea", "#a4977c", 1.95]} />
 			<primitive object={target} />
 			<directionalLight
 				ref={light}
 				target={target}
-				color="#fff2d8"
-				intensity={2.2}
+				color={SUNLIGHT}
+				intensity={3}
 				castShadow
 				shadow-mapSize={[1024, 1024]}
 				shadow-camera-left={-34}

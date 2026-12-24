@@ -8,11 +8,22 @@ import {
 	Object3D,
 	Vector3,
 } from "three";
+import { drawTexture } from "../world/geometry";
 import type { wheelsOf } from "./cars";
 import { type CarDynamics, isSliding } from "./handling";
 
 const SEGMENTS = 500;
 const PUFFS = 36;
+
+/** Bouffée de fumée, floue sur les bords. */
+const smokeTexture = drawTexture(64, 64, (c) => {
+	const fade = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+	fade.addColorStop(0, "rgb(226 222 214 / 100%)");
+	fade.addColorStop(0.5, "rgb(226 222 214 / 50%)");
+	fade.addColorStop(1, "rgb(226 222 214 / 0%)");
+	c.fillStyle = fade;
+	c.fillRect(0, 0, 64, 64);
+});
 
 /** Traces de pneus et fumée pendant les dérapages. */
 export default function Tracks({
@@ -44,7 +55,7 @@ export default function Tracks({
 		};
 	}, []);
 
-	useFrame((_, delta) => {
+	useFrame(({ camera }, delta) => {
 		const group = car.current;
 		if (!group || !smoke.current) return;
 		const sliding = isSliding(dynamics.current);
@@ -94,8 +105,10 @@ export default function Tracks({
 			puff.age = Math.min(1, puff.age + delta * 1.5);
 			puff.position.y += delta * 0.7;
 			store.dummy.position.copy(puff.position);
+			// Le disque fait face à la caméra, grossit, puis se referme.
+			store.dummy.quaternion.copy(camera.quaternion);
 			store.dummy.scale.setScalar(
-				puff.age >= 1 ? 0 : Math.sin(Math.PI * puff.age) * 0.5,
+				puff.age >= 1 ? 0 : Math.sin(Math.PI * puff.age ** 0.7) * 2.1,
 			);
 			store.dummy.updateMatrix();
 			smoke.current?.setMatrixAt(i, store.dummy.matrix);
@@ -119,12 +132,12 @@ export default function Tracks({
 				args={[undefined, undefined, PUFFS]}
 				frustumCulled={false}
 			>
-				<icosahedronGeometry args={[1, 0]} />
-				<meshLambertMaterial
-					color="#ffffff"
+				<planeGeometry />
+				<meshBasicMaterial
+					map={smokeTexture}
 					transparent
-					opacity={0.7}
-					flatShading
+					opacity={0.32}
+					depthWrite={false}
 				/>
 			</instancedMesh>
 		</>

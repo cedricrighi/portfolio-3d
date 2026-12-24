@@ -6,7 +6,7 @@ const World = lazy(async () => {
 	// Les enseignes sont dessinées avec cette police, il faut l'attendre.
 	const [world] = await Promise.all([
 		import("./World"),
-		document.fonts.load('800 100px "Nunito Variable"').catch(() => []),
+		document.fonts.load('600 100px "Archivo Variable"').catch(() => []),
 	]);
 	return world;
 });
@@ -47,7 +47,7 @@ export default function App() {
 
 	return (
 		<Guard fallback={<SimplePage />}>
-			<Suspense fallback={<output className="loading">L'île arrive…</output>}>
+			<Suspense fallback={<output className="loading">Chargement…</output>}>
 				<World onLeave={() => setInWorld(false)} />
 			</Suspense>
 		</Guard>
