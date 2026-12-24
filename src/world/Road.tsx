@@ -6,7 +6,13 @@ import { PADDOCK, ROADS, type Road, type Surface } from "./layout";
 import { clamp, noise } from "./noise";
 import { BRICK, WHITE } from "./palette";
 import { type Fineness, tarmacMaterial } from "./surfaces";
-import { SAMPLES, type Sample, nextSample, terrainAt } from "./terrain";
+import {
+	SAMPLES,
+	SHOULDER,
+	type Sample,
+	nextSample,
+	terrainAt,
+} from "./terrain";
 
 const PAVING: Record<Surface, string> = {
 	asphalt: "#66696d",
@@ -156,9 +162,9 @@ function banks() {
 			if (inPaddock(to.x, to.z) || inPaddock(from.x, from.z)) return;
 			for (const side of [-1, 1]) {
 				const foot = (sample: Sample): Vec3 => {
-					const [x, y, z] = across(sample, side * (half + 0.75));
+					const [x, y, z] = across(sample, side * (half + SHOULDER));
 					const ground = terrainAt(x, z);
-					return [x, Number.isNaN(ground) ? y - 0.4 : ground - 0.12, z];
+					return [x, Number.isNaN(ground) ? y - 0.4 : ground - 0.02, z];
 				};
 				const [a, b] = [
 					across(from, side * half, -0.012),
@@ -229,7 +235,21 @@ function markings() {
 					continue;
 				const [near, far] = [side * (half - 0.05), side * (half + 0.72)];
 				const [left, right] = side > 0 ? [far, near] : [near, far];
-				stripe(from, to, left, right, 0.03, color, kerbs);
+				// Le vibreur suit la pente du talus.
+				const at = (sample: Sample, offset: number): Vec3 => {
+					const [x, y, z] = across(sample, offset, 0.03);
+					const foot = across(sample, side * (half + SHOULDER));
+					const drop = foot[1] - terrainAt(foot[0], foot[2]);
+					const share = clamp((Math.abs(offset) - half) / SHOULDER);
+					return [x, y - Math.max(0, drop || 0) * share, z];
+				};
+				kerbs.quad(
+					at(from, right),
+					at(to, right),
+					at(to, left),
+					at(from, left),
+					color,
+				);
 			}
 		});
 	}

@@ -409,6 +409,9 @@ export interface Footing {
 	surface: Surface;
 }
 
+/** Largeur du talus qui relie la chaussée au terrain, dessiné et roulé (m). */
+export const SHOULDER = 1.2;
+
 /**
  * Ce qu'il y a sous un point, vu depuis une altitude donnée : le tablier du pont
  * quand on roule dessus, le sol du tunnel quand on est dedans.
@@ -419,7 +422,8 @@ export function footingAt(x: number, z: number, from: number): Footing {
 	// Dans le tunnel, le trottoir compte aussi : au-dessus, c'est la montagne.
 	const inside =
 		road?.sample.tunnel && (ground > from + 1.4 || Number.isNaN(ground));
-	if (road && road.edge < (inside ? 2.4 : 0.35)) {
+	const shoulder = road && !road.sample.tunnel && !road.sample.bridge;
+	if (road && road.edge < (inside ? 2.4 : shoulder ? 0 : 0.35)) {
 		const y = road.y + road.sample.road.lift;
 		// Une chaussée compte si on est à sa hauteur, ou s'il n'y a rien d'autre.
 		if (
@@ -430,6 +434,21 @@ export function footingAt(x: number, z: number, from: number): Footing {
 	}
 	if (Number.isNaN(ground)) return { y: from, surface: "asphalt" };
 	if (onPad(x, z)) return { y: ground + 0.03, surface: "asphalt" };
+	if (
+		road &&
+		road.edge < SHOULDER &&
+		!road.sample.tunnel &&
+		!road.sample.bridge &&
+		road.y < from + 1.4
+	) {
+		// Sur le talus, en pente entre la chaussée et le terrain.
+		const top = road.y + road.sample.road.lift;
+		const slope = lerp(top, ground, clamp(road.edge / SHOULDER));
+		return {
+			y: Math.max(ground, slope),
+			surface: road.edge < 0.35 ? road.sample.road.surface : "grass",
+		};
+	}
 	const inland = coastRadius(Math.atan2(z, x)) - Math.hypot(x, z);
 	return {
 		y: ground,

@@ -1,8 +1,8 @@
 import { useFrame } from "@react-three/fiber";
 import {
-	CuboidCollider,
 	type RapierRigidBody,
 	RigidBody,
+	RoundCuboidCollider,
 	interactionGroups,
 	useBeforePhysicsStep,
 } from "@react-three/rapier";
@@ -20,23 +20,25 @@ import { settings, useSettings } from "../settings";
 import { halo } from "../world/Traffic";
 import { START } from "../world/layout";
 import { shared } from "../world/light";
-import { clamp } from "../world/noise";
 import { SEA_LEVEL, backOnTrack, footingAt, groundAt } from "../world/terrain";
 import CarModel from "./CarModel";
 import Tracks from "./Tracks";
+import { hitWall } from "./bodywork";
 import { type CarSpec, LIGHTS, type Look, halfLength, wheelsOf } from "./cars";
+import { restingChassis, stepChassis, tyreHeight } from "./chassis";
 import { type CarDynamics, restingCar, stepCar } from "./handling";
 import { restingPose, stepSuspension } from "./suspension";
 import { TUNING } from "./tuning";
 
 const STEP = 1 / 60;
-const GRAVITY = 9.81;
-/** Pente au-delà de laquelle la voiture bute au lieu de grimper. */
-const TOO_STEEP = 0.62;
-/** Hauteur au-dessus du sol à partir de laquelle les roues ne portent plus. */
-const AIRBORNE = 0.22;
-/** Élan vertical maximal en haut d'une bosse (m/s). */
-const MAX_LEAP = 1.6;
+/** Pente (tangente) à partir de laquelle les pneus ne montent plus. */
+const TOO_STEEP = 0.5;
+/** Terrain plus haut que ça devant la carrosserie : c'est une paroi (m). */
+const CLIFF = 0.5;
+/** Rayon des coins de la carrosserie pour les chocs (m). */
+const ROUND = 0.22;
+/** Règle « la plus petite des deux valeurs » de Rapier, pour frottement et rebond. */
+const LOWEST = 1;
 const beam = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 const quaternion = new Quaternion();
@@ -56,6 +58,15 @@ interface CarProps {
 export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 	const { view } = useSettings();
 	const wheels = useMemo(() => wheelsOf(spec), [spec]);
+	/** Roues avant gauche, avant droite, arrière gauche, arrière droite. */
+	const places = useMemo(
+		() =>
+			[wheels.front, wheels.rear].flatMap((ahead): [number, number][] => [
+				[ahead, wheels.side],
+				[ahead, -wheels.side],
+			]),
+		[wheels],
+	);
 	const tuning = TUNING[spec.id];
 	const rigid = useRef<RapierRigidBody>(null);
 	const tilt = useRef<Group>(null);
@@ -65,16 +76,10 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 	const paint = useRef<MeshStandardMaterial>(null);
 	const lamps = useRef<Group>(null);
 	const pose = useRef(restingPose());
-	/** Ce que la physique transmet à l'affichage. */
-	const contact = useRef({
-		fall: 0,
-		climb: 0,
-		landing: 0,
-		travel: [0, 0, 0, 0],
-		spin: 0,
-		forward: 0,
-		lateral: 0,
-	});
+	const chassis = useRef(restingChassis());
+	/** Vitesse demandée au dernier pas, et rotation laissée par un choc. */
+	const contact = useRef({ x: 0, z: 0, turn: 0, atX: 0, atZ: 0 });
+	const spin = useRef(0);
 
 	const place = useRef(() => {
 		const { current } = rigid;
@@ -84,13 +89,9 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 		const yaw = euler.setFromQuaternion(quaternion.set(qx, qy, qz, w)).y;
 		const spot = backOnTrack(x, z, yaw);
 		Object.assign(dynamics.current, restingCar());
-		Object.assign(contact.current, {
-			fall: 0,
-			climb: 0,
-			landing: 0,
-			forward: 0,
-			lateral: 0,
-		});
+		Object.assign(contact.current, { x: 0, z: 0, turn: 0 });
+		chassis.current = restingChassis();
+		chassis.current.y = spot.y;
 		current.setTranslation({ x: spot.x, y: spot.y, z: spot.z }, true);
 		quaternion.setFromEuler(euler.set(0, spot.yaw, 0));
 		current.setRotation(quaternion, true);
@@ -117,109 +118,127 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 		const cos = Math.cos(yaw);
 		const state = dynamics.current;
 		const link = contact.current;
-
-		// Le sol sous chaque roue donne l'altitude et la pente de la voiture.
-		const level: number[] = [];
-		for (const [i, ahead] of [wheels.front, wheels.rear].entries())
-			for (const [j, side] of [wheels.side, -wheels.side].entries()) {
-				const footing = footingAt(
-					position.x + sin * ahead + cos * side,
-					position.z + cos * ahead - sin * side,
-					position.y,
-				);
-				level[i * 2 + j] = footing.y;
-				if (i === 1 && j === 0) state.surface = footing.surface;
-			}
-		const [fl, fr, rl, rr] = level;
-		const base = wheels.front - wheels.rear;
-		const slopeForward = (fl + fr - rl - rr) / 2 / base;
-		const slopeSide = (fl + rl - fr - rr) / 4 / wheels.side;
-		const middle = (rl + rr) / 2 + slopeForward * -wheels.rear;
-		link.travel = [
-			fl - middle - slopeForward * wheels.front - slopeSide * wheels.side,
-			fr - middle - slopeForward * wheels.front + slopeSide * wheels.side,
-			rl - middle - slopeForward * wheels.rear - slopeSide * wheels.side,
-			rr - middle - slopeForward * wheels.rear + slopeSide * wheels.side,
-		];
-
-		// La voiture suit la pente, et rattrape les marches en douceur : un
-		// rebord se grimpe, il ne lance pas la voiture en l'air.
-		const gap = middle - position.y;
-		const climb = slopeForward * state.forward + slopeSide * state.lateral;
-		link.climb +=
-			(clamp(climb, -8, 8) - link.climb) * (1 - Math.exp(-7 * STEP));
-		const follow = clamp(climb, -8, 8) + clamp(gap * 16, -6, 4);
-		// Seul l'élan pris sur une vraie pente compte, jamais celui d'une marche.
-		const falling =
-			Math.min(link.fall, clamp(link.climb, 0, MAX_LEAP)) - GRAVITY * STEP;
-		link.fall = Math.max(follow, falling);
-		const flying = falling > follow && gap < -AIRBORNE;
-		if (state.airborne && !flying) {
-			link.landing = clamp(follow - falling, 0, 4);
-			state.impact = Math.max(state.impact, link.landing);
+		const frame = chassis.current;
+		// Déplacée d'un coup (remise sur la route) : la caisse se repose au sol.
+		const real = current.linvel();
+		const jump = Math.hypot(position.x - link.atX, position.z - link.atZ);
+		if (Math.abs(position.y - frame.y) > 0.6 || jump > 2) {
+			frame.ready = false;
+			Object.assign(link, { x: real.x, z: real.z, turn: 0 });
 		}
-		state.airborne = flying;
-		// Pendant le rattrapage, les roues épousent déjà le sol.
-		const reach = clamp(gap, -0.07, 0.09);
-		link.travel = link.travel.map((travel) => travel + reach);
-		if (!flying) state.slope = { forward: slopeForward, side: slopeSide };
+		const heightAt = (ahead: number, side: number) =>
+			footingAt(
+				position.x + sin * ahead + cos * side,
+				position.z + cos * ahead - sin * side,
+				position.y,
+			).y;
 
-		// On repart de la vitesse réelle, pour que les chocs comptent.
-		const velocity = current.linvel();
+		// Vitesse réelle après le pas précédent : l'écart avec celle qu'on avait
+		// demandée dit si on a touché quelque chose, et de quel côté.
+		const velocity = { x: real.x, z: real.z };
+		const [dx, dz] = [real.x - link.x, real.z - link.z];
+		const closing = Math.hypot(dx, dz);
+		link.turn *= Math.exp(-8 * STEP);
+		if (closing > 0.25)
+			hitWall(
+				velocity,
+				{ x: dx / closing, z: dz / closing },
+				closing,
+				yaw,
+				state,
+				link,
+			);
+
+		// Une paroi du terrain arrête la carrosserie comme un mur.
+		const long = halfLength(spec);
+		const wide = spec.shape.halfWidth;
+		for (const ahead of [long, -long])
+			for (const side of [wide, -wide]) {
+				const floor = frame.y + frame.pitch * ahead + frame.roll * side;
+				const rise = heightAt(ahead, side) - floor;
+				if (!frame.ready || rise < CLIFF) continue;
+				const up = heightAt(ahead + 0.4, side) - heightAt(ahead - 0.4, side);
+				const left = heightAt(ahead, side + 0.4) - heightAt(ahead, side - 0.4);
+				const steep = Math.hypot(up, left);
+				if (steep < 0.1) continue;
+				const normal = {
+					x: -(sin * up + cos * left) / steep,
+					z: -(cos * up - sin * left) / steep,
+				};
+				const into = -(velocity.x * normal.x + velocity.z * normal.z);
+				if (into > 0) hitWall(velocity, normal, into, yaw, state, link);
+				// On ressort doucement si la voiture a pivoté dans la paroi.
+				const out = Math.min(1.2, (rise - CLIFF) * 2);
+				velocity.x += normal.x * out * 0.2;
+				velocity.z += normal.z * out * 0.2;
+			}
 		state.forward = velocity.x * sin + velocity.z * cos;
 		state.lateral = velocity.x * cos - velocity.z * sin;
-		const shock = Math.hypot(
-			state.forward - link.forward,
-			state.lateral - link.lateral,
+
+		// Chaque roue lit le sol, puis les ressorts portent la caisse.
+		state.surface = footingAt(
+			position.x + sin * wheels.rear + cos * wheels.side,
+			position.z + cos * wheels.rear - sin * wheels.side,
+			position.y,
+		).surface;
+		const landing = stepChassis(
+			frame,
+			places.map(([ahead, side]) =>
+				tyreHeight((reach) => heightAt(ahead + reach, side), wheels.radius),
+			),
+			places,
+			STEP,
 		);
-		if (shock > 1.5) state.impact = Math.max(state.impact, shock);
+		if (landing > 0.8) state.impact = Math.max(state.impact, landing);
+		state.airborne = frame.air > 0.08;
+		if (!state.airborne) Object.assign(state.slope, frame.slope);
 
 		stepCar(state, readInput(), tuning, settings.get().steering, STEP);
-		// Trop raide : la voiture s'arrête au lieu d'escalader la falaise.
-		if (!flying && slopeForward * Math.sign(state.forward) > TOO_STEEP)
-			state.forward *= Math.exp(-16 * STEP);
+		// Trop raide pour grimper : seul l'élan vers le haut se perd.
+		const { forward: up, side: left } = frame.slope;
+		const steep = Math.hypot(up, left);
+		if (!state.airborne && steep > TOO_STEEP) {
+			const climbing = (state.forward * up + state.lateral * left) / steep;
+			if (climbing > 0) {
+				const lost =
+					climbing * (1 - Math.exp(-40 * (steep - TOO_STEEP) * STEP));
+				state.forward -= (lost * up) / steep;
+				state.lateral -= (lost * left) / steep;
+			}
+		}
 
-		link.forward = state.forward;
-		link.lateral = state.lateral;
-		current.setLinvel(
-			{
-				x: sin * state.forward + cos * state.lateral,
-				y: link.fall,
-				z: cos * state.forward - sin * state.lateral,
-			},
-			true,
-		);
-		current.setAngvel({ x: 0, y: state.yawRate, z: 0 }, true);
+		link.x = sin * state.forward + cos * state.lateral;
+		link.z = cos * state.forward - sin * state.lateral;
+		link.atX = position.x;
+		link.atZ = position.z;
+		// La hauteur vient des suspensions ; les chocs, eux, restent à plat.
+		current.setTranslation({ x: position.x, y: frame.y, z: position.z }, true);
+		current.setLinvel({ x: link.x, y: 0, z: link.z }, true);
+		current.setAngvel({ x: 0, y: state.yawRate + link.turn, z: 0 }, true);
 	});
 
 	useFrame((_, frame) => {
 		const delta = Math.min(frame, 0.1);
 		const state = dynamics.current;
-		const link = contact.current;
 		const p = pose.current;
-		stepSuspension(p, state, tuning, link.travel, link.landing, delta);
-		link.landing = 0;
+		stepSuspension(p, state, tuning, chassis.current.travel, delta);
 
 		if (tilt.current) {
-			const ease = 1 - Math.exp(-(state.airborne ? 1.6 : 16) * delta);
+			const ease = 1 - Math.exp(-38 * delta);
 			const { rotation } = tilt.current;
-			const nose = state.airborne
-				? clamp(link.fall * 0.018, -0.3, 0.2)
-				: Math.atan(state.slope.forward);
-			rotation.x += (-nose - rotation.x) * ease;
-			if (!state.airborne)
-				rotation.z += (Math.atan(state.slope.side) - rotation.z) * ease;
+			rotation.x += (-Math.atan(chassis.current.pitch) - rotation.x) * ease;
+			rotation.z += (Math.atan(chassis.current.roll) - rotation.z) * ease;
 		}
 		body.current?.rotation.set(p.pitch.value, 0, p.roll.value);
 		body.current?.position.set(0, p.heave.value, 0);
-		link.spin += (state.forward / wheels.radius) * delta;
+		spin.current += (state.forward / wheels.radius) * delta;
 		hubs.current.forEach((hub, i) => {
 			if (!hub) return;
 			hub.position.y = wheels.axle + p.wheels[i].value;
 			if (i < 2) hub.rotation.y = -state.wheelAngle;
 		});
 		for (const wheel of spinners.current)
-			if (wheel) wheel.rotation.x = link.spin;
+			if (wheel) wheel.rotation.x = spin.current;
 
 		// Phares automatiques : allumés dès que le jour baisse.
 		const lit = shared.ambiance.value[1];
@@ -248,16 +267,25 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 				rotation={[0, START.yaw, 0]}
 				gravityScale={0}
 				enabledRotations={[false, true, false]}
+				enabledTranslations={[true, false, true]}
 				canSleep={false}
 				ccd
 			>
-				<CuboidCollider
+				{/* Coins arrondis : la voiture ne s'accroche plus aux jointures. */}
+				<RoundCuboidCollider
 					key={spec.id}
-					args={[spec.shape.halfWidth, 0.5, halfLength(spec) - 0.02]}
+					args={[
+						spec.shape.halfWidth - ROUND,
+						0.5 - ROUND,
+						halfLength(spec) - 0.02 - ROUND,
+						ROUND,
+					]}
 					position={[0, 0.8, 0]}
 					mass={900}
-					friction={0.1}
-					restitution={0.15}
+					friction={0}
+					frictionCombineRule={LOWEST}
+					restitution={0}
+					restitutionCombineRule={LOWEST}
 					collisionGroups={CAR_GROUPS}
 				/>
 				<group ref={car}>

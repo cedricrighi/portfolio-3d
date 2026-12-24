@@ -44,15 +44,13 @@ function pull(
 }
 
 /**
- * @param travel écart du sol sous chaque roue avec le plan de la voiture
- * @param landing vitesse verticale encaissée au dernier contact
+ * @param travel position de chaque roue par rapport à la caisse
  */
 export function stepSuspension(
 	pose: Pose,
 	car: CarDynamics,
 	tuning: Tuning,
 	travel: number[],
-	landing: number,
 	delta: number,
 ) {
 	const { body } = tuning;
@@ -60,7 +58,6 @@ export function stepSuspension(
 	pose.distance += speed * delta;
 	const { rough } = GROUND[car.surface];
 	const shake = car.airborne ? 0 : rough * clamp(speed / 9);
-	pose.heave.speed -= landing * 0.28;
 	pose.pitch.speed += car.impact * 0.02;
 
 	const wantedPitch = clamp(-car.acceleration * body.pitch, -0.085, 0.085);
@@ -79,8 +76,7 @@ export function stepSuspension(
 		);
 		pose.wheels.forEach((wheel, i) => {
 			const bump = Math.sin(at * 1.7 + i * 2.1) * shake;
-			const target = car.airborne ? -0.07 : clamp(travel[i], -0.09, 0.09);
-			pull(wheel, target + bump, 900, 46);
+			pull(wheel, travel[i] + bump, 2200, 88);
 		});
 	}
 	pose.heave.value = clamp(pose.heave.value, -0.1, 0.07);
