@@ -3,6 +3,7 @@ import {
 	CARS,
 	COLORS,
 	type CarId,
+	GOLD,
 	type Garage,
 	LIGHTS,
 	type LightsId,
@@ -61,10 +62,17 @@ function Choice<T extends string>({
 
 export default function GaragePanel({
 	garage,
+	hasGold,
 	onChange,
-}: { garage: Garage; onChange: (garage: Garage) => void }) {
+}: {
+	garage: Garage;
+	hasGold: boolean;
+	onChange: (garage: Garage) => void;
+}) {
 	const { car } = garage;
 	const look = garage.looks[car];
+	const colors =
+		hasGold || look.color === GOLD.value ? [...COLORS, GOLD] : COLORS;
 	const update = (change: Partial<Look>) =>
 		onChange({
 			...garage,
@@ -85,10 +93,10 @@ export default function GaragePanel({
 				onChange={(id) => onChange({ ...garage, car: id })}
 			/>
 			<Choice
-				legend={`Couleur : ${COLORS.find(({ value }) => value === look.color)?.name.toLowerCase()}`}
+				legend={`Couleur : ${colors.find(({ value }) => value === look.color)?.name.toLowerCase()}`}
 				name="color"
 				value={look.color}
-				options={COLORS.map(({ name, value }) => ({
+				options={colors.map(({ name, value }) => ({
 					value,
 					label: name,
 					swatch: value,

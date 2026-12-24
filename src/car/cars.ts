@@ -62,6 +62,9 @@ export const COLORS = [
 	{ name: "Cuivre", value: "#a4623c" },
 ];
 
+/** Peinture offerte à qui trouve les cinq secrets. */
+export const GOLD = { name: "Or", value: "#b89a58" };
+
 export const RIMS: { id: RimId; name: string }[] = [
 	{ id: "origine", name: "10 branches" },
 	{ id: "cinq", name: "5 branches" },
@@ -112,7 +115,7 @@ export function loadGarage(): Garage {
 			const look = saved?.looks?.[id];
 			if (!look) continue;
 			garage.looks[id] = {
-				color: COLORS.some(({ value }) => value === look.color)
+				color: [...COLORS, GOLD].some(({ value }) => value === look.color)
 					? look.color
 					: garage.looks[id].color,
 				rim: RIMS.some((rim) => rim.id === look.rim)

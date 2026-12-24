@@ -9,8 +9,10 @@ import { restingCar } from "./car/handling";
 import { IslandReflections } from "./car/reflections";
 import { CV_URL, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
+import { SECRETS, type SecretId, loadSecrets, saveSecrets } from "./secrets";
 import GaragePanel from "./ui/GaragePanel";
 import Icon from "./ui/Icon";
+import SecretsPanel from "./ui/SecretsPanel";
 import SectionContent from "./ui/SectionContent";
 import Sheet from "./ui/Sheet";
 import Speed from "./ui/Speed";
@@ -26,16 +28,42 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
 	const dynamics = useRef(restingCar());
 	const [resets, setResets] = useState(0);
-	const [sheet, setSheet] = useState<StationId | "menu" | null>(null);
+	const [sheet, setSheet] = useState<StationId | "menu" | "secrets" | null>(
+		null,
+	);
 	const [garage, setGarage] = useState(loadGarage);
 	const updateGarage = useCallback((next: Garage) => {
 		setGarage(next);
 		saveGarage(next);
 	}, []);
+	const [found, setFound] = useState(loadSecrets);
+	const [news, setNews] = useState("");
+	const updateSecrets = useCallback((next: SecretId[]) => {
+		setFound(next);
+		saveSecrets(next);
+	}, []);
+	const find = useCallback(
+		(id: SecretId) => {
+			const next = [...found.filter((other) => other !== id), id];
+			updateSecrets(next);
+			const name = SECRETS.find((secret) => secret.id === id)?.name;
+			setNews(
+				next.length === SECRETS.length
+					? `${name} ! Tu as les cinq secrets : la peinture Or t'attend au garage.`
+					: `Secret trouvé : ${name}. ${next.length} sur ${SECRETS.length}.`,
+			);
+		},
+		[found, updateSecrets],
+	);
 	const reset = useCallback(() => setResets((count) => count + 1), []);
 	const close = useCallback(() => setSheet(null), []);
 
 	useEffect(() => listenToKeyboard(reset), [reset]);
+	useEffect(() => {
+		if (!news) return;
+		const timer = setTimeout(() => setNews(""), 6000);
+		return () => clearTimeout(timer);
+	}, [news]);
 	useEffect(() => {
 		pauseInput(sheet !== null);
 		return () => pauseInput(false);
@@ -54,7 +82,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				<Suspense fallback={null}>
 					<Physics timeStep={1 / 60} interpolate>
 						<IslandReflections car={car}>
-							<Island garage={garage} />
+							<Island garage={garage} car={car} found={found} onFind={find} />
 							<Car
 								car={car}
 								dynamics={dynamics}
@@ -107,6 +135,17 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 					</p>
 				)}
 				<Speed dynamics={dynamics} />
+				<button
+					type="button"
+					className="button secrets-count"
+					onClick={() => setSheet("secrets")}
+				>
+					<Icon name="star" />
+					<span>
+						Secrets {found.length}/{SECRETS.length}
+					</span>
+				</button>
+				<output className="news">{news}</output>
 			</div>
 			{isTouch && !sheet && <TouchControls />}
 
@@ -137,14 +176,29 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 			)}
 			{sheet === "garage" && (
 				<Sheet key="garage" labelledBy="garage-title" onClose={close} docked>
-					<GaragePanel garage={garage} onChange={updateGarage} />
+					<GaragePanel
+						hasGold={found.length === SECRETS.length}
+						garage={garage}
+						onChange={updateGarage}
+					/>
 				</Sheet>
 			)}
-			{sheet && sheet !== "menu" && sheet !== "garage" && (
-				<Sheet key={sheet} labelledBy="sheet-title" onClose={close}>
-					<SectionContent section={sectionById(sheet)} titleId="sheet-title" />
+			{sheet === "secrets" && (
+				<Sheet key="secrets" labelledBy="secrets-title" onClose={close}>
+					<SecretsPanel found={found} onHideAgain={() => updateSecrets([])} />
 				</Sheet>
 			)}
+			{sheet &&
+				sheet !== "menu" &&
+				sheet !== "garage" &&
+				sheet !== "secrets" && (
+					<Sheet key={sheet} labelledBy="sheet-title" onClose={close}>
+						<SectionContent
+							section={sectionById(sheet)}
+							titleId="sheet-title"
+						/>
+					</Sheet>
+				)}
 		</div>
 	);
 }

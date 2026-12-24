@@ -177,6 +177,33 @@ button {
 	font-variant-numeric: tabular-nums;
 }
 
+.secrets-count {
+	position: absolute;
+	top: calc(var(--top) + 58px);
+	right: var(--right);
+	font-variant-numeric: tabular-nums;
+}
+
+.news {
+	position: absolute;
+	top: 20%;
+	left: 50%;
+	translate: -50% 0;
+	width: max-content;
+	max-width: min(440px, calc(100% - 32px));
+	padding: 12px 18px;
+	border-radius: 12px;
+	background: #ffe27a;
+	font-size: 1.1rem;
+	font-weight: 800;
+	text-align: center;
+	text-wrap: balance;
+}
+
+.news:empty {
+	display: none;
+}
+
 .touch {
 	position: absolute;
 	inset: auto 0 0;
@@ -354,6 +381,33 @@ h3 {
 	font-size: 0.9rem;
 	font-weight: 500;
 	overflow-wrap: anywhere;
+}
+
+.secrets {
+	display: grid;
+	gap: 16px;
+	margin: 20px 0 8px;
+	padding: 0;
+	list-style: none;
+}
+
+.secrets li {
+	display: flex;
+	gap: 14px;
+}
+
+.secret-mark {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 12px;
+	background: #dcecf8;
+}
+
+.secret-found .secret-mark {
+	background: #ffe27a;
 }
 
 /* CV et contact : une action par ligne, sur toute la largeur. */
@@ -595,7 +649,8 @@ h3 {
 
 .choice .swatches {
 	display: grid;
-	grid-template-columns: repeat(8, 1fr);
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
 	max-width: 360px;
 }
 
