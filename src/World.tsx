@@ -7,6 +7,7 @@ import ChaseCamera from "./car/ChaseCamera";
 import { restingCar } from "./car/handling";
 import { CV_URL, type SectionId, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
+import Icon from "./ui/Icon";
 import SectionContent from "./ui/SectionContent";
 import Sheet from "./ui/Sheet";
 import Speed from "./ui/Speed";
@@ -58,9 +59,11 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						className="button"
 						onClick={() => setSheet("menu")}
 					>
+						<Icon name="list" />
 						Projets
 					</button>
 					<a className="button" href={CV_URL} download>
+						<Icon name="download" />
 						CV
 					</a>
 					<button
@@ -68,6 +71,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						className="button"
 						onClick={() => setSheet("contact")}
 					>
+						<Icon name="mail" />
 						Contact
 					</button>
 				</nav>

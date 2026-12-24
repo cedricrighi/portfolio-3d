@@ -4,6 +4,8 @@ const image = (name: string) => `${import.meta.env.BASE_URL}img/${name}.webp`;
 
 export interface Link {
 	label: string;
+	/** Précision affichée sous le libellé. */
+	detail?: string;
 	url: string;
 }
 
@@ -172,13 +174,17 @@ export const sections: Section[] = [
 		summary: "Mon CV, mon mail, LinkedIn et GitHub",
 		text: "Je suis en master Expert en Développement Fullstack à Ynov, en alternance chez Noctalis. Avant ça : deux ans de licence en maths puis en informatique, la Wild Code School, et une B3 à Ynov.",
 		links: [
-			{ label: "Télécharger mon CV", url: CV_URL },
-			{ label: "cedric.righi@gmail.com", url: "mailto:cedric.righi@gmail.com" },
+			{ label: "Télécharger mon CV", detail: "PDF", url: CV_URL },
 			{
-				label: "LinkedIn",
+				label: "M'envoyer un mail",
+				detail: "cedric.righi@gmail.com",
+				url: "mailto:cedric.righi@gmail.com",
+			},
+			{
+				label: "Voir mon LinkedIn",
 				url: "https://www.linkedin.com/in/cedric-righi-64383732b",
 			},
-			{ label: "GitHub", url: "https://github.com/cedricrighi" },
+			{ label: "Voir mon GitHub", url: "https://github.com/cedricrighi" },
 		],
 	},
 ];

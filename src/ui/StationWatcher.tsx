@@ -4,6 +4,9 @@ import type { CarDynamics } from "../car/handling";
 import type { SectionId } from "../content";
 import { STATIONS, zoneAt } from "../world/layout";
 
+/** Le message apparaît à cette distance (en mètres) du bord de la place. */
+const HINT_MARGIN = 1.8;
+
 interface StationWatcherProps {
 	car: RefObject<Group | null>;
 	dynamics: RefObject<CarDynamics>;
@@ -48,7 +51,7 @@ export default function StationWatcher({
 
 			setPlace(zoneAt(position.x, position.z)?.name ?? "");
 			setHint(
-				near.distance < 11 && visited !== near.id
+				near.distance < near.reach + HINT_MARGIN && visited !== near.id
 					? `${near.name} : arrête-toi sur la place`
 					: "",
 			);

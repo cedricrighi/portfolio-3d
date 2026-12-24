@@ -1,4 +1,5 @@
 import type { Link, Section } from "../content";
+import Icon from "./Icon";
 
 const Techs = ({ techs }: { techs: string[] }) => (
 	<ul className="techs">
@@ -8,20 +9,30 @@ const Techs = ({ techs }: { techs: string[] }) => (
 	</ul>
 );
 
-function Links({ links }: { links: Link[] }) {
+const iconFor = (url: string) => {
+	if (url.startsWith("mailto:")) return "mail";
+	return url.endsWith(".pdf") ? "download" : "external";
+};
+
+function Links({ links, stacked }: { links: Link[]; stacked?: boolean }) {
 	return (
-		<div className="links">
-			{links.map(({ label, url }) =>
-				url.startsWith("http") ? (
-					<a key={url} href={url} target="_blank" rel="noreferrer">
+		<div className={stacked ? "links links-stacked" : "links"}>
+			{links.map(({ label, detail, url }) => (
+				<a
+					key={url}
+					href={url}
+					{...(url.startsWith("http")
+						? { target: "_blank", rel: "noreferrer" }
+						: {})}
+					download={url.endsWith(".pdf") || undefined}
+				>
+					<span>
 						{label}
-					</a>
-				) : (
-					<a key={url} href={url} download={url.endsWith(".pdf") || undefined}>
-						{label}
-					</a>
-				),
-			)}
+						{detail && <small>{detail}</small>}
+					</span>
+					<Icon name={iconFor(url)} />
+				</a>
+			))}
 		</div>
 	);
 }
@@ -45,7 +56,9 @@ export default function SectionContent({
 			)}
 			<p className="text">{section.text}</p>
 			{section.techs && <Techs techs={section.techs} />}
-			{section.links && <Links links={section.links} />}
+			{section.links && (
+				<Links links={section.links} stacked={section.id === "contact"} />
+			)}
 			{section.apps?.map((app) => (
 				<article
 					key={app.name}

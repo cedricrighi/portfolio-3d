@@ -49,13 +49,34 @@ button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	gap: 7px;
 	min-height: 44px;
-	padding: 0 16px;
+	padding: 0 14px;
 	border: 0;
 	border-radius: 12px;
 	background: var(--paper);
 	font-weight: 700;
 	text-decoration: none;
+	--edge: #b9c4c6;
+}
+
+/* Une tranche sous le bouton, qui s'enfonce quand on appuie. */
+.button,
+.close,
+.links a {
+	box-shadow: 0 4px 0 var(--edge);
+	transition: translate 80ms, box-shadow 80ms;
+}
+
+.button:active,
+.close:active,
+.links a:active {
+	translate: 0 3px;
+	box-shadow: 0 1px 0 var(--edge);
+}
+
+.icon {
+	flex: none;
 }
 
 .button:hover {
@@ -107,7 +128,7 @@ button {
 
 .place {
 	position: absolute;
-	top: calc(var(--top) + 56px);
+	top: calc(var(--top) + 58px);
 	left: calc(var(--left) + 2px);
 	font-size: 1.35rem;
 	font-weight: 800;
@@ -255,6 +276,7 @@ button {
 	background: var(--ink);
 	color: var(--paper);
 	font-weight: 700;
+	--edge: #050f19;
 }
 
 h2 {
@@ -305,25 +327,51 @@ h3 {
 .links {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10px;
+	gap: 14px 10px;
 	margin-top: 18px;
+	padding-bottom: 4px;
 }
 
 .links a {
 	display: inline-flex;
 	align-items: center;
-	min-height: 46px;
-	padding: 0 18px;
+	justify-content: space-between;
+	gap: 9px;
+	min-height: 48px;
+	padding: 6px 16px;
 	border-radius: 12px;
 	background: #0b4f9e;
 	color: white;
 	font-weight: 700;
+	line-height: 1.25;
 	text-decoration: none;
+	--edge: #062f61;
+}
+
+.links small {
+	display: block;
+	font-size: 0.9rem;
+	font-weight: 500;
 	overflow-wrap: anywhere;
 }
 
-.links a:hover {
-	background: #083d7b;
+/* CV et contact : une action par ligne, sur toute la largeur. */
+.links-stacked {
+	display: grid;
+	gap: 14px;
+	max-width: 440px;
+}
+
+.links-stacked a {
+	min-height: 58px;
+	padding: 8px 18px;
+	font-size: 1.08rem;
+}
+
+.links-stacked a:not(:first-child) {
+	background: #e4f1fa;
+	color: var(--ink);
+	--edge: #a9c6dc;
 }
 
 .app {
@@ -344,10 +392,7 @@ h3 {
 .app .links a {
 	background: white;
 	color: var(--ink);
-}
-
-.app .links a:hover {
-	background: #dcecf8;
+	--edge: rgb(255 255 255 / 45%);
 }
 
 .app-text {
@@ -458,6 +503,7 @@ h3 {
 	margin-top: 18px;
 	background: #0b4f9e;
 	color: white;
+	--edge: #062f61;
 }
 
 .simple .notice {
@@ -466,4 +512,16 @@ h3 {
 
 .simple section {
 	margin-top: 56px;
+}
+
+@media (hover: hover) {
+	.links a:hover {
+		filter: brightness(1.08);
+	}
+}
+
+@media (width <= 480px) {
+	.speed {
+		top: calc(var(--top) + 50px);
+	}
 }
