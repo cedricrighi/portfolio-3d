@@ -70,7 +70,7 @@ export default function Spots({ car }: { car: RefObject<Group | null> }) {
 			const distance = Math.hypot(spot.x - position.x, spot.z - position.z);
 			const near = clamp(1 - (distance - spot.reach) / 17);
 			const pulse = 0.82 + 0.18 * Math.sin(clock.elapsedTime * 2.6);
-			light.opacity = near * near * pulse * 0.95;
+			light.opacity = near * near * pulse * 0.6;
 		});
 	});
 

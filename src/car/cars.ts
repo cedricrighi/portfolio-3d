@@ -42,6 +42,8 @@ export interface CarSpec {
 	} | null;
 	/** Pied du pare-brise, lu sur le dessin de côté. */
 	windscreen: number;
+	/** Bord avant du toit, en haut du pare-brise, sur le même dessin. */
+	roof: number;
 	/** Hauteur des plaques, lue sur le dessin de côté. */
 	plates: { front: number; rear: number };
 	calipers: string;

@@ -8,19 +8,23 @@ import {
 } from "@react-three/rapier";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import {
+	AdditiveBlending,
 	Euler,
 	type Group,
 	type MeshStandardMaterial,
 	Quaternion,
+	Vector3,
 } from "three";
 import { readInput } from "../input";
-import { settings } from "../settings";
+import { settings, useSettings } from "../settings";
+import { halo } from "../world/Traffic";
 import { START } from "../world/layout";
+import { shared } from "../world/light";
 import { clamp } from "../world/noise";
 import { SEA_LEVEL, backOnTrack, footingAt, groundAt } from "../world/terrain";
 import CarModel from "./CarModel";
 import Tracks from "./Tracks";
-import { type CarSpec, type Look, halfLength, wheelsOf } from "./cars";
+import { type CarSpec, LIGHTS, type Look, halfLength, wheelsOf } from "./cars";
 import { type CarDynamics, restingCar, stepCar } from "./handling";
 import { restingPose, stepSuspension } from "./suspension";
 import { TUNING } from "./tuning";
@@ -29,6 +33,7 @@ const STEP = 1 / 60;
 const GRAVITY = 9.81;
 /** Pente au-delà de laquelle la voiture bute au lieu de grimper. */
 const TOO_STEEP = 0.62;
+const beam = new Vector3();
 const euler = new Euler(0, 0, 0, "YXZ");
 const quaternion = new Quaternion();
 
@@ -45,6 +50,7 @@ interface CarProps {
 }
 
 export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
+	const { view } = useSettings();
 	const wheels = useMemo(() => wheelsOf(spec), [spec]);
 	const tuning = TUNING[spec.id];
 	const rigid = useRef<RapierRigidBody>(null);
@@ -53,6 +59,7 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 	const hubs = useRef<(Group | null)[]>([]);
 	const spinners = useRef<(Group | null)[]>([]);
 	const paint = useRef<MeshStandardMaterial>(null);
+	const lamps = useRef<Group>(null);
 	const pose = useRef(restingPose());
 	/** Ce que la physique transmet à l'affichage. */
 	const contact = useRef({
@@ -198,8 +205,21 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 		for (const wheel of spinners.current)
 			if (wheel) wheel.rotation.x = link.spin;
 
+		// Phares automatiques : allumés dès que le jour baisse.
+		const lit = shared.ambiance.value[1];
+		if (car.current && (lit > 0 || lamps.current?.visible)) {
+			car.current.localToWorld(beam.set(0, 0.75, halfLength(spec)));
+			shared.beamFrom.value.set([beam.x, beam.y, beam.z]);
+			car.current.getWorldDirection(beam);
+			const drop = -0.075 + Math.sin(Math.atan(state.slope.forward));
+			shared.beamDir.value.set(beam.setY(drop).normalize().toArray());
+		}
+		if (lamps.current)
+			lamps.current.visible = lit > 0.05 && settings.get().view !== "cabin";
+
 		const braking = readInput().throttle < 0 && state.forward > 0.3;
-		if (paint.current) paint.current.emissiveIntensity = braking ? 2.2 : 0;
+		if (paint.current)
+			paint.current.emissiveIntensity = braking ? 2.2 : lit * 0.75;
 	});
 
 	return (
@@ -229,7 +249,28 @@ export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
 							spec={spec}
 							look={look}
 							parts={{ body, hubs, spinners, paint }}
+							aboard={view === "cabin" ? dynamics : undefined}
 						/>
+						<group ref={lamps} visible={false}>
+							{[-1, 1].map((side) => (
+								<sprite
+									key={side}
+									position={[
+										side * spec.shape.halfWidth * 0.76,
+										0.66,
+										halfLength(spec) - 0.12,
+									]}
+									scale={0.8}
+								>
+									<spriteMaterial
+										map={halo}
+										color={LIGHTS[look.lights].value}
+										blending={AdditiveBlending}
+										depthWrite={false}
+									/>
+								</sprite>
+							))}
+						</group>
 					</group>
 				</group>
 			</RigidBody>

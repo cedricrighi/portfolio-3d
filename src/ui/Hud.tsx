@@ -4,7 +4,7 @@ import type { CarId } from "../car/cars";
 import type { CarDynamics } from "../car/handling";
 import { CV_URL } from "../content";
 import { SECRETS, type SecretId } from "../secrets";
-import { isTouch, useSettings } from "../settings";
+import { isTouch, updateSettings, useSettings } from "../settings";
 import type { StationId } from "../world/layout";
 import DrivingHelp from "./DrivingHelp";
 import Gauge from "./Gauge";
@@ -24,6 +24,12 @@ interface HudProps {
 	news: string;
 	sheet: SheetId | null;
 	help: boolean;
+	/** Interface masquée, touche H. */
+	bare: boolean;
+	/** La caméra met en scène un lieu : plus rien par-dessus. */
+	cinema: boolean;
+	onBare: () => void;
+	onPark: (id: StationId) => void;
 	onOpen: (sheet: SheetId) => void;
 	onReset: () => void;
 	onView: () => void;
@@ -39,18 +45,26 @@ function Hud({
 	news,
 	sheet,
 	help,
+	bare,
+	cinema,
+	onBare,
+	onPark,
 	onOpen,
 	onReset,
 	onView,
 	onHelp,
 }: HudProps) {
-	const { minimap, gauge } = useSettings();
+	const { minimap, gauge, time, view } = useSettings();
+	const dark = time === "night";
+	// Dans l'habitacle, les écrans de la voiture font déjà le travail.
+	const aboard = view === "cabin" && !isTouch;
 	const touching = isTouch && !sheet;
 	return (
 		<div
 			className="hud"
 			data-touch={isTouch || undefined}
-			hidden={sheet === "garage"}
+			data-bare={bare || undefined}
+			hidden={cinema}
 		>
 			<nav className="bar main-bar" aria-label="Accès direct">
 				<button type="button" className="button" onClick={() => onOpen("menu")}>
@@ -94,7 +108,7 @@ function Hud({
 						{found.length}/{SECRETS.length}
 					</b>
 				</button>
-				{!minimap && (
+				{(!minimap || aboard) && (
 					<button
 						type="button"
 						className="button square"
@@ -128,25 +142,34 @@ function Hud({
 				<button
 					type="button"
 					className="button square"
-					onClick={() => onHelp(!help)}
-					aria-label="Commandes"
-					aria-pressed={help}
-					title="Commandes (H)"
+					onClick={() => updateSettings({ time: dark ? "golden" : "night" })}
+					aria-label={dark ? "Passer au jour" : "Passer à la nuit"}
+					title={dark ? "Passer au jour" : "Passer à la nuit"}
 				>
-					<Icon name="question" />
+					<Icon name={dark ? "sun" : "moon"} />
 				</button>
 			</div>
 
-			{minimap && (
+			{minimap && !aboard && (
 				<MiniMap car={car} found={found} onOpen={() => onOpen("map")} />
 			)}
-			{gauge && <Gauge dynamics={dynamics} />}
+			{gauge && !aboard && <Gauge dynamics={dynamics} />}
 			<div className="messages" hidden={sheet !== null}>
 				<output className="news">{news}</output>
-				<StationWatcher car={car} dynamics={dynamics} onPark={onOpen} />
+				<StationWatcher car={car} dynamics={dynamics} onPark={onPark} />
 			</div>
 			{help && <DrivingHelp dynamics={dynamics} onDone={() => onHelp(false)} />}
-			{touching && <TouchControls onView={onView} />}
+			{touching && <TouchControls onView={onView} help={help} />}
+			{bare && isTouch && (
+				<button
+					type="button"
+					className="button bare-exit"
+					onClick={onBare}
+					aria-label="Réafficher l'interface"
+				>
+					<Icon name="eye" />
+				</button>
+			)}
 		</div>
 	);
 }

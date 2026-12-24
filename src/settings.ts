@@ -25,6 +25,8 @@ export interface Settings {
 	/** Heure affichée ; "cycle" fait défiler la journée. */
 	time: "golden" | "day" | "night" | "cycle";
 	weather: "clear" | "changing" | "rain";
+	/** Circulation, oiseaux et bateaux en mouvement. */
+	life: boolean;
 }
 
 export interface Profile {
@@ -111,6 +113,7 @@ export const defaultSettings = (): Settings => ({
 	calm: prefersCalm,
 	time: "golden",
 	weather: "clear",
+	life: true,
 });
 
 const STORAGE_KEY = "reglages";

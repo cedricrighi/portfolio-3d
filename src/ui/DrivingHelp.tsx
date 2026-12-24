@@ -21,12 +21,11 @@ function rememberHelp() {
 }
 
 type Step = "go" | "brake" | "steer" | "drift" | "view";
-const STEPS: { id: Step; keys: string[][]; label: string; touch: string }[] = [
+const STEPS: { id: Step; keys: string[][]; label: string }[] = [
 	{
 		id: "go",
 		keys: [["Z", "↑"]],
 		label: "Accélérer",
-		touch: "Pédale de droite pour accélérer",
 	},
 	{
 		id: "steer",
@@ -35,26 +34,18 @@ const STEPS: { id: Step; keys: string[][]; label: string; touch: string }[] = [
 			["D", "→"],
 		],
 		label: "Tourner",
-		touch: "Glissez le pouce gauche pour tourner",
 	},
 	{
 		id: "brake",
 		keys: [["S", "↓"]],
 		label: "Freiner, puis reculer",
-		touch: "Pédale de gauche pour freiner, puis reculer",
 	},
 	{
 		id: "drift",
 		keys: [["Espace"]],
 		label: "Déraper en virage",
-		touch: "Bouton de glisse pour déraper en virage",
 	},
-	{
-		id: "view",
-		keys: [["C"]],
-		label: "Changer de vue",
-		touch: "Appareil photo pour changer de vue",
-	},
+	{ id: "view", keys: [["C"]], label: "Changer de vue" },
 ];
 /** Les gestes à avoir faits pour que l'aide s'efface. */
 const NEEDED: Step[] = ["go", "steer", "brake", "drift"];
@@ -95,26 +86,25 @@ export default function DrivingHelp({
 		return () => clearInterval(timer);
 	}, [dynamics]);
 
+	// Au doigt, ce sont les commandes elles-mêmes qui portent leur nom.
+	if (isTouch) return null;
 	return (
 		<section className="help" aria-label="Commandes">
 			<ul>
-				{STEPS.map(({ id, keys, label, touch }) => (
+				{STEPS.map(({ id, keys, label }) => (
 					<li key={id} data-done={done.includes(id) || undefined}>
-						{isTouch ? (
-							touch
-						) : (
-							<>
-								<span className="keys">
-									{keys.map((group) => (
-										<kbd key={group[0]}>{group.join(" ")}</kbd>
-									))}
-								</span>
-								{label}
-							</>
-						)}
+						<span className="keys">
+							{keys.map((group) => (
+								<kbd key={group[0]}>{group.join(" ")}</kbd>
+							))}
+						</span>
+						{label}
 					</li>
 				))}
 			</ul>
+			<p>
+				<kbd>H</kbd> masque l'interface
+			</p>
 			<button
 				type="button"
 				onClick={() => {

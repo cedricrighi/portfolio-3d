@@ -40,7 +40,14 @@ function Hold({
 }
 
 /** Pouce gauche : direction. Pouce droit : gaz, frein, dérapage, caméra. */
-export default function TouchControls({ onView }: { onView: () => void }) {
+export default function TouchControls({
+	onView,
+	help,
+}: {
+	onView: () => void;
+	/** Nomme chaque commande, le temps de la découvrir. */
+	help: boolean;
+}) {
 	const wheel = useRef<HTMLDivElement>(null);
 	const finger = useRef<{ id: number; from: number } | null>(null);
 	const pedals = useRef({ gas: false, brake: false });
@@ -74,7 +81,7 @@ export default function TouchControls({ onView }: { onView: () => void }) {
 	);
 
 	return (
-		<div className="touch">
+		<div className="touch" data-help={help || undefined}>
 			<div
 				className="wheel"
 				ref={wheel}
@@ -94,6 +101,7 @@ export default function TouchControls({ onView }: { onView: () => void }) {
 				onPointerCancel={release}
 			>
 				<span className="wheel-knob" />
+				<small>Glisser pour tourner</small>
 			</div>
 			<div className="pedals">
 				<button
@@ -103,6 +111,7 @@ export default function TouchControls({ onView }: { onView: () => void }) {
 					aria-label="Changer de vue"
 				>
 					<Icon name="camera" />
+					<small>Vue</small>
 				</button>
 				<Hold
 					className="round"
@@ -112,12 +121,15 @@ export default function TouchControls({ onView }: { onView: () => void }) {
 					}}
 				>
 					<Icon name="drift" />
+					<small>Glisse</small>
 				</Hold>
 				<Hold className="pedal brake" label="Freiner" onChange={press("brake")}>
 					<i />
+					<small>Frein, recul</small>
 				</Hold>
 				<Hold className="pedal gas" label="Accélérer" onChange={press("gas")}>
 					<i />
+					<small>Gaz</small>
 				</Hold>
 			</div>
 		</div>

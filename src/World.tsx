@@ -26,6 +26,7 @@ import FirstFrame from "./world/FirstFrame";
 import Island from "./world/Island";
 import SteadyFrames from "./world/SteadyFrames";
 import Sun from "./world/Sun";
+import type { StationId } from "./world/layout";
 import "./world/light";
 import { EXPOSURE, HAZE } from "./world/palette";
 
@@ -42,6 +43,11 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	const [resets, setResets] = useState(0);
 	const [sheet, setSheet] = useState<SheetId | null>(null);
 	const section = sections.find(({ id }) => id === sheet);
+	/** Lieu mis en scène par la caméra, un peu avant que sa fiche s'ouvre. */
+	const [arrival, setArrival] = useState<StationId | null>(null);
+	const park = useCallback((id: StationId) => setArrival(id), []);
+	const [bare, setBare] = useState(false);
+	const toggleBare = useCallback(() => setBare((hidden) => !hidden), []);
 	const [help, setHelp] = useState(() => !hasSeenHelp());
 	const [garage, setGarage] = useState(loadGarage);
 	const updateGarage = useCallback((next: Garage) => {
@@ -77,20 +83,31 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 			listenToKeyboard((shortcut) => {
 				if (shortcut === "reset") reset();
 				if (shortcut === "camera") nextView();
+				if (shortcut === "bare") toggleBare();
 				if (shortcut === "help") setHelp((shown) => !shown);
 				if (shortcut === "map") setSheet("map");
 			}),
-		[reset],
+		[reset, toggleBare],
 	);
+	useEffect(() => {
+		if (!arrival) return;
+		// Le garage a déjà sa propre caméra.
+		const wait = arrival === "garage" || calm ? 0 : 950;
+		const timer = setTimeout(() => {
+			setSheet(arrival);
+			setArrival(null);
+		}, wait);
+		return () => clearTimeout(timer);
+	}, [arrival, calm]);
 	useEffect(() => {
 		if (!news) return;
 		const timer = setTimeout(() => setNews(""), 6000);
 		return () => clearTimeout(timer);
 	}, [news]);
 	useEffect(() => {
-		pauseInput(sheet !== null);
+		pauseInput(sheet !== null || arrival !== null);
 		return () => pauseInput(false);
-	}, [sheet]);
+	}, [sheet, arrival]);
 	// La touche M referme aussi la carte.
 	useEffect(() => {
 		if (sheet !== "map") return;
@@ -140,6 +157,8 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 							dynamics={dynamics}
 							spec={CARS[garage.car]}
 							inGarage={sheet === "garage"}
+							focus={section?.id ?? (arrival === "garage" ? null : arrival)}
+							ready={ready}
 						/>
 					</Physics>
 					<Sun car={car} shadow={graphics.shadow} />
@@ -147,6 +166,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				</Suspense>
 			</Canvas>
 
+			<div className="letterbox" data-on={arrival !== null || undefined} />
 			<Loading ready={ready} />
 			<Hud
 				car={car}
@@ -156,6 +176,10 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				news={news}
 				sheet={sheet}
 				help={help}
+				bare={bare}
+				cinema={sheet === "garage" || arrival !== null || section !== undefined}
+				onBare={toggleBare}
+				onPark={park}
 				onOpen={setSheet}
 				onReset={reset}
 				onView={nextView}
@@ -211,6 +235,10 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 							setHelp(true);
 							close();
 						}}
+						onBare={() => {
+							setBare(true);
+							close();
+						}}
 						onLeave={onLeave}
 					/>
 				</Sheet>
@@ -226,7 +254,12 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				</Sheet>
 			)}
 			{section && (
-				<Sheet key={section.id} labelledBy="sheet-title" onClose={close}>
+				<Sheet
+					key={section.id}
+					labelledBy="sheet-title"
+					onClose={close}
+					kind="stage"
+				>
 					<SectionContent section={section} titleId="sheet-title" />
 				</Sheet>
 			)}

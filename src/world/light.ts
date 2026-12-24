@@ -72,7 +72,7 @@ const NIGHT: Omit<Mood, "at"> = {
 	intensity: 0.62,
 	sky: "#4f6ea6",
 	ground: "#2b3446",
-	ambient: 0.62,
+	ambient: 0.85,
 	haze: "#1d2b44",
 	warm: "#2b3d5c",
 	low: "#182844",
@@ -240,7 +240,8 @@ export function setDaylight(hour: number, cloud: number, rain: number) {
 	daylight.intensity = value("intensity") * (1 - cloud * 0.72);
 	daylight.ambient.sky.copy(veil(color("sky"), cloud * 0.5));
 	daylight.ambient.ground.copy(veil(color("ground"), cloud * 0.5));
-	daylight.ambient.intensity = value("ambient") * (1 + cloud * 0.12);
+	daylight.ambient.intensity =
+		value("ambient") * (1 + cloud * lerp(0.12, 0.3, daylight.night));
 	put(
 		shared.fogSun.value,
 		tint.setRGB(

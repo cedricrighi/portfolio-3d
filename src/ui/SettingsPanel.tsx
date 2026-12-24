@@ -57,7 +57,7 @@ function Slider({
 	);
 }
 
-function Segments<K extends "quality" | "view">({
+function Segments<K extends "quality" | "view" | "time" | "weather">({
 	name,
 	label,
 	options,
@@ -92,8 +92,9 @@ function Segments<K extends "quality" | "view">({
 
 export default function SettingsPanel({
 	onHelp,
+	onBare,
 	onLeave,
-}: { onHelp: () => void; onLeave: () => void }) {
+}: { onHelp: () => void; onBare: () => void; onLeave: () => void }) {
 	const { quality } = useSettings();
 	const { level } = useGraphics();
 	return (
@@ -116,6 +117,28 @@ export default function SettingsPanel({
 			<Toggle name="shadows" label="Ombres" />
 			<Toggle name="post" label="Post-traitement" />
 			<Slider name="distance" label="Distance d'affichage" min={0.5} />
+
+			<h3>Ambiance</h3>
+			<Segments
+				name="time"
+				label="Heure"
+				options={[
+					{ value: "golden", label: "Fin de journée" },
+					{ value: "day", label: "Midi" },
+					{ value: "night", label: "Nuit" },
+					{ value: "cycle", label: "Le temps passe" },
+				]}
+			/>
+			<Segments
+				name="weather"
+				label="Météo"
+				options={[
+					{ value: "clear", label: "Beau temps" },
+					{ value: "changing", label: "Changeante" },
+					{ value: "rain", label: "Pluie" },
+				]}
+			/>
+			<Toggle name="life" label="Circulation, oiseaux, bateaux" />
 
 			<h3>Conduite et caméra</h3>
 			<Slider
@@ -140,6 +163,9 @@ export default function SettingsPanel({
 			<div className="settings-actions">
 				<button type="button" onClick={onHelp}>
 					Revoir les commandes
+				</button>
+				<button type="button" onClick={onBare}>
+					Masquer l'interface
 				</button>
 				<button type="button" onClick={() => settings.set(defaultSettings())}>
 					Rétablir les réglages

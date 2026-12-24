@@ -234,9 +234,11 @@ export function tarmacMaterial(fine: boolean) {
 		diffuseColor.rgb *= 1.0 - 0.1 * smoothstep(0.45, 0.8, wide.r);
 		// Fissures colmatées au goudron.
 		float paved = step(vColor.r, vColor.b * 1.12);
-		float seam = abs(texture2D(swell, at * 0.021).r * 0.8 + texture2D(swell, at * 0.09).r * 0.2 - 0.5);
-		float crack = smoothstep(0.0085, 0.004, seam) * smoothstep(0.42, 0.6, texture2D(swell, at * 0.013 + 0.5).r) * smoothstep(75.0, 30.0, vFogDepth) * paved;
-		diffuseColor.rgb *= 1.0 - crack * 0.42;
+		// Une ligne de niveau d'un bruit, ramenée à une largeur constante.
+		float vein = texture2D(swell, at * 0.021).r * 0.8 + texture2D(swell, at * 0.09).r * 0.2;
+		float slope = length(vec2(dFdx(vein), dFdy(vein))) / max(length(fwidth(at)), 1e-4);
+		float crack = smoothstep(0.075, 0.03, abs(vein - 0.5) / max(slope, 0.012)) * smoothstep(0.012, 0.03, slope) * smoothstep(0.56, 0.7, texture2D(swell, at * 0.047 + 0.5).r) * smoothstep(75.0, 30.0, vFogDepth) * paved;
+		diffuseColor.rgb *= 1.0 - crack * 0.34;
 		// Flaques dans les creux.
 		float pool = smoothstep(0.42, 0.62, texture2D(map, at * 0.031 + 0.4).r * 0.75 + ambiance.z * 0.16) * ambiance.z;
 		diffuseColor.rgb *= 1.0 - ambiance.z * (0.38 + 0.2 * pool);`,
@@ -258,8 +260,8 @@ export function tarmacMaterial(fine: boolean) {
 			if (wet > 0.02 && ambiance.x > 0.01)
 				for (int i = 0; i < 8; i++) {
 					vec3 to = (viewMatrix * vec4(lampSpots[i].xyz, 1.0)).xyz + vViewPosition;
-					float mirror = pow(max(dot(reflect(-view, ground), normalize(to)), 0.0), 60.0);
-					outgoingLight += lampTints[i] * mirror * wet * 0.09 * ambiance.x / (1.0 + dot(to, to) * 0.004);
+					float mirror = pow(max(dot(reflect(-view, ground), normalize(to)), 0.0), 90.0);
+					outgoingLight += lampTints[i] * mirror * wet * 0.05 * ambiance.x / (1.0 + dot(to, to) * 0.004);
 				}
 		}`,
 	});

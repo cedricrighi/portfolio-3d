@@ -729,6 +729,7 @@ export const polo: CarSpec = {
 	],
 	exhausts: { x: [-0.42, -0.35], y: 0.25, color: "#b9c2c9", kind: "rond" },
 	windscreen: 397,
+	roof: 292,
 	plates: { front: 121.5, rear: 123 },
 	calipers: "#30363c",
 	look: { color: "#124284", rim: "origine", lights: "blanc" },

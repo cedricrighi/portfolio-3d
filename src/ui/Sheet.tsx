@@ -12,8 +12,11 @@ export default function Sheet({
 	labelledBy: string;
 	onClose: () => void;
 	children: ReactNode;
-	/** "docked" : sur le côté, pour voir la 3D changer. "wide" : grand format. */
-	kind?: "" | "docked" | "wide";
+	/**
+	 * "docked" : sur le côté, pour voir la 3D changer. "wide" : grand
+	 * format. "stage" : à droite de la mise en scène du lieu.
+	 */
+	kind?: "" | "docked" | "wide" | "stage";
 }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const body = useRef<HTMLDivElement>(null);

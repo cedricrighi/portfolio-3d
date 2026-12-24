@@ -761,6 +761,7 @@ export const leon: CarSpec = {
 	],
 	exhausts: { x: [-0.57, 0.57], y: 0.27, color: COPPER, kind: "rectangle" },
 	windscreen: 434,
+	roof: 324,
 	plates: { front: 131, rear: 117.5 },
 	calipers: COPPER,
 	look: { color: "#474e57", rim: "etoile", lights: "blanc" },

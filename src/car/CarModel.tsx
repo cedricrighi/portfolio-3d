@@ -10,9 +10,11 @@ import {
 	type Texture,
 	Vector2,
 } from "three";
+import Cockpit from "./Cockpit";
 import Interior from "./Interior";
 import { bodyGeometry, flankAt } from "./bodyShape";
 import { type CarId, type CarSpec, LIGHTS, type Look, wheelsOf } from "./cars";
+import type { CarDynamics } from "./handling";
 import {
 	BLACK,
 	type Layer,
@@ -171,12 +173,15 @@ interface CarModelProps {
 	/** Absent pour une voiture exposée, qui ne bouge pas. */
 	parts?: CarParts;
 	textureSize?: number;
+	/** Vue du volant : l'habitacle détaillé, animé par la voiture. */
+	aboard?: RefObject<CarDynamics>;
 }
 
 export default function CarModel({
 	spec,
 	look,
 	parts,
+	aboard,
 	textureSize = 2048,
 }: CarModelProps) {
 	const reflections = useReflections();
@@ -278,7 +283,7 @@ export default function CarModel({
 					/>
 				</mesh>
 				{/* Garnitures : l'intérieur de la caisse, vu à travers les vitres. */}
-				<mesh geometry={liningOf(spec)}>
+				<mesh geometry={liningOf(spec)} visible={!aboard}>
 					<meshLambertMaterial
 						map={paint}
 						color="#1b1f23"
@@ -287,7 +292,11 @@ export default function CarModel({
 						side={1}
 					/>
 				</mesh>
-				<Interior base={windscreenBase} />
+				{aboard ? (
+					<Cockpit spec={spec} paint={color} dynamics={aboard} />
+				) : (
+					<Interior base={windscreenBase} />
+				)}
 				<mesh geometry={bodyOf(spec)} renderOrder={2}>
 					<meshStandardMaterial
 						key={reflections.uuid}

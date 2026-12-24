@@ -451,12 +451,12 @@ function windy(strength: number, base: number, side: 0 | 2, shape = 0) {
 				"#include <map_fragment>",
 				`// Feuillage moucheté : paquets de feuilles éclairés, creux sombres.
 				float leafy = smoothstep(34.0, 6.0, vFogDepth) * ${shape > 0 ? "1.0" : "0.0"};
-				vec2 leafAt = vLeaf.xz * 0.36 + vLeaf.y * vec2(0.31, 0.23) + vSeed * 7.0;
+				vec2 leafAt = vLeaf.xz * 0.74 + vLeaf.y * vec2(0.63, 0.48) + vSeed * 7.0;
 				vec4 leaves = texture2D(detail, leafAt);
 				vec4 boughs = texture2D(detail, leafAt * 0.31);
 				float clump = leaves.b * 1.05 + boughs.a * 0.3 + 0.04;
 				float green = step(vColor.r, vColor.g * 1.02);
-				diffuseColor.rgb *= mix(1.0, 0.46 + 0.95 * clump, leafy * (0.35 + 0.65 * green));`,
+				diffuseColor.rgb *= mix(1.0, 0.46 + 0.95 * clump, leafy * green);`,
 			)
 			.replace(
 				"#include <opaque_fragment>",

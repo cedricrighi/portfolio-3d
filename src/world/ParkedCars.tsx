@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import {
 	BoxGeometry,
 	BufferAttribute,
@@ -182,20 +182,19 @@ export interface Parked {
 	paint: string;
 }
 
+let known: { paint: BufferGeometry; details: BufferGeometry } | null = null;
+/** Les deux maillages d'une voiture du décor, partagés avec la circulation. */
+export function carShapes() {
+	if (known) return known;
+	const { body, glass } = shell();
+	known = { paint: body, details: details(glass) };
+	return known;
+}
+
 export default function ParkedCars({ cars }: { cars: Parked[] }) {
 	const body = useRef<InstancedMesh>(null);
 	const trim = useRef<InstancedMesh>(null);
-	const shapes = useMemo(() => {
-		const { body: paint, glass } = shell();
-		return { paint, details: details(glass) };
-	}, []);
-	useEffect(
-		() => () => {
-			shapes.paint.dispose();
-			shapes.details.dispose();
-		},
-		[shapes],
-	);
+	const shapes = carShapes();
 	useLayoutEffect(() => {
 		const dummy = new Object3D();
 		const color = new Color();

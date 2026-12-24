@@ -18,4 +18,5 @@ const subscribe = (listener: () => void) => {
 	};
 };
 
+export const currentGuide = () => guide;
 export const useGuide = () => useSyncExternalStore(subscribe, () => guide);

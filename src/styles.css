@@ -42,13 +42,13 @@
 	--paper: #14171c;
 	--tint: rgb(247 248 250 / 8%);
 	--line: rgb(247 248 250 / 13%);
-	--glass: rgb(16 18 22 / 74%);
+	--glass: rgb(16 18 22 / 58%);
 	--accent: #438bff;
 	--sport: #ff493d;
 	--action: #438bff;
 	--on-action: #101216;
 	--focus: #8db8ff;
-	--shadow: 0 8px 24px rgb(8 10 14 / 24%);
+	--shadow: 0 4px 16px rgb(8 10 14 / 16%);
 	color: var(--ink);
 	color-scheme: dark;
 }
@@ -185,15 +185,15 @@ button {
 	border-radius: var(--radius);
 	background: var(--glass);
 	box-shadow: var(--shadow);
-	-webkit-backdrop-filter: blur(14px) saturate(1.2);
-	backdrop-filter: blur(14px) saturate(1.2);
+	-webkit-backdrop-filter: blur(7px);
+	backdrop-filter: blur(7px);
 }
 
 .bar {
 	position: absolute;
 	top: var(--top);
 	display: flex;
-	padding: 3px;
+	padding: 2px;
 }
 
 .main-bar {
@@ -208,12 +208,12 @@ button {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 8px;
-	min-width: 44px;
-	min-height: 44px;
-	padding: 0 14px;
+	gap: 7px;
+	min-width: 38px;
+	min-height: 38px;
+	padding: 0 11px;
 	border-radius: 9px;
-	font-size: 0.94rem;
+	font-size: 0.87rem;
 	font-weight: 500;
 	text-decoration: none;
 	transition: background-color 140ms, color 140ms;
@@ -222,6 +222,11 @@ button {
 .button b {
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
+}
+
+.hud .button .icon {
+	width: 17px;
+	height: 17px;
 }
 
 .square {
@@ -250,13 +255,13 @@ button {
 	position: absolute;
 	right: var(--right);
 	bottom: var(--bottom);
-	width: 216px;
+	width: 172px;
 	aspect-ratio: 1;
 	border-radius: 50%;
 	background: radial-gradient(
 		circle,
-		rgb(16 18 22 / 90%) 58%,
-		rgb(16 18 22 / 66%) 100%
+		rgb(16 18 22 / 78%) 56%,
+		rgb(16 18 22 / 48%) 100%
 	);
 	box-shadow: 0 0 0 1px var(--line), var(--shadow);
 	font-variant-numeric: tabular-nums;
@@ -326,15 +331,15 @@ button {
 }
 
 .gauge-speed span {
-	font-size: 3.5rem;
+	font-size: 2.8rem;
 	font-weight: 600;
 	letter-spacing: -0.045em;
 }
 
 .gauge-speed small {
-	margin-top: 4px;
+	margin-top: 3px;
 	color: var(--muted);
-	font-size: 0.8rem;
+	font-size: 0.7rem;
 	font-weight: 500;
 }
 
@@ -345,11 +350,11 @@ button {
 	translate: -50% 0;
 	display: grid;
 	place-items: center;
-	width: 34px;
-	height: 34px;
+	width: 28px;
+	height: 28px;
 	border: 1px solid var(--line);
-	border-radius: var(--radius-small);
-	font-size: 1.2rem;
+	border-radius: 7px;
+	font-size: 1rem;
 	font-weight: 600;
 	line-height: 1;
 }
@@ -364,7 +369,7 @@ button {
 	position: absolute;
 	bottom: 15%;
 	left: 27%;
-	width: 24px;
+	width: 20px;
 	stroke: var(--sport);
 	stroke-width: 1.7;
 	stroke-linecap: round;
@@ -383,8 +388,8 @@ button {
 	position: absolute;
 	bottom: var(--bottom);
 	left: var(--left);
-	width: 216px;
-	padding: 3px;
+	width: 184px;
+	padding: 2px;
 }
 
 .minimap > button {
@@ -404,9 +409,9 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	min-height: 36px;
-	padding: 0 4px 0 10px;
-	font-size: 0.88rem;
+	min-height: 30px;
+	padding: 0 2px 0 9px;
+	font-size: 0.82rem;
 	line-height: 1.25;
 }
 
@@ -427,21 +432,21 @@ button {
 .minimap-goal button {
 	display: grid;
 	place-items: center;
-	width: 36px;
-	height: 36px;
+	width: 30px;
+	height: 30px;
 }
 
 /* Messages */
 
 .messages {
 	position: absolute;
-	top: 17%;
+	top: calc(var(--top) + 54px);
 	left: 50%;
 	translate: -50% 0;
 	display: grid;
 	justify-items: center;
 	gap: 8px;
-	width: min(420px, calc(100% - 32px));
+	width: min(330px, calc(100% - 32px));
 }
 
 .hint,
@@ -453,12 +458,12 @@ button {
 
 .hint:not(:empty) {
 	display: grid;
-	padding: 14px 24px 16px;
+	padding: 9px 18px 11px;
 	text-align: center;
 }
 
 .hint strong {
-	font-size: 1.3rem;
+	font-size: 1.02rem;
 	font-weight: 600;
 	letter-spacing: -0.01em;
 	line-height: 1.3;
@@ -466,12 +471,12 @@ button {
 
 .hint span {
 	color: var(--muted);
-	font-size: 0.95rem;
+	font-size: 0.8rem;
 }
 
 .hint em {
-	margin-top: 8px;
-	font-size: 0.95rem;
+	margin-top: 4px;
+	font-size: 0.82rem;
 	font-style: normal;
 	font-weight: 500;
 }
@@ -495,25 +500,20 @@ button {
 
 /* Commandes */
 
+/* Au-dessus de la mini-carte : la voiture et la route restent dégagées. */
 .help {
 	position: absolute;
-	bottom: var(--bottom);
-	left: 50%;
-	translate: -50% 0;
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	width: max-content;
-	max-width: calc(100% - 512px);
-	padding: 12px 12px 12px 20px;
-	font-size: 0.9rem;
+	bottom: calc(var(--bottom) + 206px);
+	left: var(--left);
+	width: 236px;
+	padding: 12px 14px 14px;
+	font-size: 0.84rem;
 	animation: arrive 220ms ease-out;
 }
 
 .help ul {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px 20px;
+	display: grid;
+	gap: 7px;
 	padding: 0;
 	list-style: none;
 }
@@ -529,13 +529,18 @@ button {
 	opacity: 0.38;
 }
 
+.help p {
+	margin-top: 10px;
+	color: var(--muted);
+}
+
 .keys {
 	display: flex;
 	gap: 4px;
 }
 
 kbd {
-	padding: 2px 8px;
+	padding: 1px 7px;
 	border: 1px solid rgb(247 248 250 / 26%);
 	border-radius: 6px;
 	background: rgb(247 248 250 / 9%);
@@ -545,32 +550,69 @@ kbd {
 }
 
 .help > button {
-	flex: none;
-	min-height: 40px;
-	padding: 0 16px;
+	width: 100%;
+	min-height: 34px;
+	margin-top: 10px;
 	border-radius: var(--radius-small);
-	background: var(--action);
-	color: var(--on-action);
+	background: rgb(247 248 250 / 14%);
 	font-weight: 600;
-}
-
-@media (width <= 1080px) {
-	.help {
-		bottom: calc(var(--bottom) + 240px);
-		max-width: calc(100% - 32px);
-	}
 }
 
 /* Fenêtre basse : les instruments laissent voir la route. */
 @media (height <= 640px) {
 	.hud:not([data-touch]) .gauge,
 	.hud:not([data-touch]) .minimap {
-		width: 168px;
+		width: 148px;
+	}
+
+	.hud:not([data-touch]) .help {
+		bottom: calc(var(--bottom) + 176px);
 	}
 
 	.gauge-speed span {
-		font-size: 2.7rem;
+		font-size: 2.4rem;
 	}
+}
+
+/* Mode immersif : seule la route. Au doigt, les commandes restent. */
+.hud[data-bare] > :not(.touch, .bare-exit) {
+	display: none;
+}
+
+.bare-exit {
+	position: absolute;
+	top: var(--top);
+	right: var(--right);
+	background: var(--glass);
+}
+
+/* Bandes de cinéma, le temps d'approcher un stand. */
+.letterbox::before,
+.letterbox::after {
+	content: "";
+	position: absolute;
+	z-index: 1;
+	right: 0;
+	left: 0;
+	height: 8vh;
+	background: #0a0c0f;
+	pointer-events: none;
+	transition: transform 520ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.letterbox::before {
+	top: 0;
+	transform: translateY(-101%);
+}
+
+.letterbox::after {
+	bottom: 0;
+	transform: translateY(101%);
+}
+
+.letterbox[data-on]::before,
+.letterbox[data-on]::after {
+	transform: none;
 }
 
 /* ——— Commandes tactiles ——— */
@@ -682,6 +724,10 @@ kbd {
 }
 
 /* Au doigt : informations en haut, commandes en bas, jamais les unes sur les autres. */
+.hud[data-touch] .button {
+	min-height: 44px;
+}
+
 .hud[data-touch] .main-bar .button {
 	min-width: 40px;
 	padding: 0 8px;
@@ -786,19 +832,29 @@ kbd {
 	width: min(320px, calc(100% - 288px));
 }
 
-.hud[data-touch] .help {
-	bottom: calc(max(20px, env(safe-area-inset-bottom)) + 206px);
-	flex-direction: column;
-	align-items: stretch;
-	gap: 12px;
-	width: min(340px, calc(100% - 32px));
-	max-width: none;
-	padding: 16px;
+/* Noms des commandes, affichés au premier lancement. */
+.touch small {
+	display: none;
+	position: absolute;
+	bottom: calc(100% + 5px);
+	left: 50%;
+	translate: -50% 0;
+	padding: 2px 8px;
+	border-radius: 6px;
+	background: rgb(16 18 22 / 72%);
+	font-size: 0.74rem;
+	font-weight: 500;
+	line-height: 1.5;
+	white-space: nowrap;
+	pointer-events: none;
 }
 
-.hud[data-touch] .help ul {
-	flex-direction: column;
-	gap: 6px;
+.touch[data-help] small {
+	display: block;
+}
+
+.pedals button {
+	position: relative;
 }
 
 @media (orientation: portrait) {
@@ -833,21 +889,8 @@ kbd {
 		height: 52px;
 	}
 
-	.hud[data-touch] .help {
-		left: 43.5%;
-		bottom: 12px;
-		width: calc(100% - 600px);
-		min-width: 232px;
-		padding: 12px;
-		font-size: 0.8rem;
-	}
-
-	.hud[data-touch] .help ul {
-		gap: 2px;
-	}
-
-	.hud[data-touch] .help li:last-child {
-		display: none;
+	.touch[data-help] .round small {
+		font-size: 0.68rem;
 	}
 
 	.gauge {
@@ -927,6 +970,32 @@ kbd {
 
 .sheet-docked .sheet-body {
 	padding: 20px 24px 24px;
+}
+
+/* À droite de la scène : la caméra cadre le stand à gauche. */
+.sheet-stage {
+	width: min(46%, 620px);
+	max-height: calc(100dvh - 32px);
+	margin: auto 16px auto auto;
+	background: rgb(20 23 28 / 95%);
+	animation-name: slide;
+	animation-duration: 420ms;
+}
+
+.sheet-stage::backdrop {
+	background: linear-gradient(to left, rgb(10 12 15 / 46%), transparent 70%);
+}
+
+@keyframes slide {
+	from {
+		opacity: 0;
+		transform: translateX(36px);
+	}
+}
+
+.sheet-stage .app {
+	display: block;
+	padding: 20px;
 }
 
 .sheet-wide {
@@ -1495,6 +1564,11 @@ h3 {
 
 	.sheet-docked {
 		max-height: 54dvh;
+	}
+
+	.sheet-stage {
+		max-height: 62dvh;
+		animation-name: rise;
 	}
 
 	.sheet-docked .sheet-body {

@@ -7,7 +7,7 @@ import {
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
 	BufferAttribute,
-	type BufferGeometry,
+	BufferGeometry,
 	Color,
 	IcosahedronGeometry,
 	type InstancedMesh,
@@ -17,6 +17,7 @@ import {
 	Object3D,
 } from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { settings } from "../settings";
 import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
 import { Triangles, type Vec3, mix, plaster } from "./geometry";
 import { HARBOUR, VIEWPOINT, cliffAt, coastRadius } from "./layout";
@@ -196,6 +197,8 @@ interface Mooring {
 	z: number;
 	turn: number;
 	model: number;
+	/** Route suivie au large ; absente à quai. */
+	course?: { angle: number; offshore: number; speed: number };
 }
 
 /** Au large, voiles dehors, et à quai, voiles rentrées. */
@@ -206,13 +209,14 @@ const FLEET: Mooring[] = [
 		[0.15, 32],
 		[-0.75, 44],
 		[1.98, 44],
-	].map(([angle, offshore]) => {
+	].map(([angle, offshore], i) => {
 		const radius = coastRadius(angle) + offshore;
 		return {
 			x: Math.cos(angle) * radius,
 			z: Math.sin(angle) * radius,
 			turn: angle * 3,
 			model: 0,
+			course: { angle, offshore, speed: (i % 2 ? -1 : 1) * (1.5 + i * 0.25) },
 		};
 	}),
 	...PONTOONS.flatMap(({ x, length }, p) =>
@@ -239,17 +243,33 @@ function Boats() {
 		],
 		[],
 	);
-	useFrame(({ clock }) => {
+	const wake = useMemo(wakeShape, []);
+	const cruise = useRef(0);
+	useFrame(({ clock }, delta) => {
+		if (settings.get().life) cruise.current += Math.min(delta, 0.1);
 		fleet.current.forEach((boat, i) => {
 			if (!boat) return;
+			const { model, course } = FLEET[i];
 			const t = clock.elapsedTime * 0.7 + i * 1.7;
-			const calm = FLEET[i].model ? 0.45 : 1;
+			const calm = model ? 0.45 : 1;
 			boat.position.y = SEA_LEVEL - 0.05 + Math.sin(t) * 0.08 * calm;
-			boat.rotation.z =
-				(FLEET[i].model ? 0 : 0.06) + Math.sin(t * 0.8) * 0.035 * calm;
+			boat.rotation.z = (model ? 0 : 0.06) + Math.sin(t * 0.8) * 0.035 * calm;
+			boat.rotation.x = model ? 0 : Math.sin(t * 0.9 + 1) * 0.022;
+			if (!course) return;
+			// Au large, les voiliers font lentement le tour de l'île.
+			const angle = course.angle + (cruise.current * course.speed) / 170;
+			const at = (a: number) => {
+				const radius = coastRadius(a) + course.offshore;
+				return [Math.cos(a) * radius, Math.sin(a) * radius];
+			};
+			const [x, z] = at(angle);
+			const [nx, nz] = at(angle + 0.03 * Math.sign(course.speed));
+			boat.position.x = x;
+			boat.position.z = z;
+			boat.rotation.y = Math.atan2(nx - x, nz - z);
 		});
 	});
-	return FLEET.map(({ x, z, turn, model }, i) => (
+	return FLEET.map(({ x, z, turn, model, course }, i) => (
 		<mesh
 			key={`${x}${z}`}
 			ref={(node) => {
@@ -258,11 +278,55 @@ function Boats() {
 			geometry={shapes[model]}
 			position={[x, SEA_LEVEL, z]}
 			rotation={[0, turn, 0]}
-			castShadow
+			castShadow={!course}
 		>
 			<meshLambertMaterial vertexColors side={2} />
+			{course && (
+				<mesh geometry={wake} position={[0, 0.09, -2.6]} renderOrder={2}>
+					<meshLambertMaterial
+						vertexColors
+						transparent
+						depthWrite={false}
+						side={2}
+					/>
+				</mesh>
+			)}
 		</mesh>
 	));
+}
+
+/** Sillage en V, qui s'efface derrière le bateau. */
+function wakeShape() {
+	const length = 17;
+	const position: number[] = [];
+	const color: number[] = [];
+	const normal: number[] = [];
+	const steps = 9;
+	for (const side of [-1, 1])
+		for (let i = 0; i < steps; i++) {
+			const edge = (k: number, share: number) => {
+				const t = k / steps;
+				position.push(side * (0.25 + t * 2.9 * share), 0, -t * length);
+				normal.push(0, 1, 0);
+				color.push(0.95, 0.97, 0.97, (1 - t) ** 1.6 * (share > 0.8 ? 0.6 : 0));
+			};
+			edge(i, 1);
+			edge(i + 1, 1);
+			edge(i + 1, 0.55);
+			edge(i, 1);
+			edge(i + 1, 0.55);
+			edge(i, 0.55);
+		}
+	const geometry = new BufferGeometry();
+	const set = (name: string, values: number[], size: number) =>
+		geometry.setAttribute(
+			name,
+			new BufferAttribute(new Float32Array(values), size),
+		);
+	set("position", position, 3);
+	set("normal", normal, 3);
+	set("color", color, 4);
+	return geometry;
 }
 
 // ——— Promenade et plage ———
