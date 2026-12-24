@@ -725,7 +725,7 @@ function drawTop(pen: Pen) {
 			[308, 50],
 			[308, -5],
 		],
-		"#161c22",
+		"rgb(10 15 19 / 82%)",
 		"glass",
 		-0.1,
 	);
@@ -760,6 +760,7 @@ export const leon: CarSpec = {
 		{ at: 287, y: 79.5 },
 	],
 	exhausts: { x: [-0.57, 0.57], y: 0.27, color: COPPER, kind: "rectangle" },
+	windscreen: 434,
 	plates: { front: 131, rear: 117.5 },
 	calipers: COPPER,
 	look: { color: "#474e57", rim: "etoile", lights: "blanc" },

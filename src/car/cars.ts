@@ -40,6 +40,8 @@ export interface CarSpec {
 		color: string;
 		kind: "rond" | "rectangle";
 	} | null;
+	/** Pied du pare-brise, lu sur le dessin de côté. */
+	windscreen: number;
 	/** Hauteur des plaques, lue sur le dessin de côté. */
 	plates: { front: number; rear: number };
 	calipers: string;

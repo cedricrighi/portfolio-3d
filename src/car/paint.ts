@@ -4,20 +4,20 @@ import { ATLAS, type CarShape, type Outline, REGIONS } from "./bodyShape";
 // Outils de dessin communs à toutes les voitures. Les coordonnées sont celles
 // du dessin de côté : 131 px par mètre, le sol à y = 184.
 //
-// Chaque voiture est dessinée une seule fois, mais rendue en trois couches :
-// la couleur, l'aspect (mat, brillant, métal) et le relief.
+// Chaque voiture est dessinée une seule fois, mais rendue en quatre couches :
+// la couleur (percée aux vitres), le verre, l'aspect des matières et le relief.
 
-export type Layer = "color" | "surface" | "bump";
+export type Layer = "color" | "glass" | "surface" | "bump";
 export type Finish = "glass" | "lamp" | "chrome" | "plastic" | "gloss";
 
 /** Rugosité et part de métal de chaque matière. */
 const FINISH: Record<Finish | "paint", [number, number]> = {
-	paint: [0.3, 0.14],
-	glass: [0.05, 0],
+	paint: [0.42, 0.22],
+	glass: [0.04, 0],
 	lamp: [0.08, 0.2],
 	chrome: [0.16, 0.95],
 	plastic: [0.62, 0],
-	gloss: [0.14, 0],
+	gloss: [0.3, 0],
 };
 
 export interface Pen {
@@ -42,8 +42,9 @@ function styleFor(
 	height: number,
 ) {
 	if (layer === "color") return color;
+	if (layer === "glass") return null;
 	// Un voile clair ou sombre suggère un pli : on en fait un vrai relief.
-	if (isTint(color)) {
+	if (isTint(color) && finish !== "glass") {
 		if (layer === "surface") return null;
 		const [red, , , , alpha] =
 			(color as string).match(/[\d.]+/g)?.map(Number) ?? [];
@@ -64,6 +65,17 @@ export function path({ ctx }: Pen, points: Outline, closed = true) {
 	if (closed) ctx.closePath();
 }
 
+/** Une vitre : un trou dans la carrosserie, une teinte dans la couche verre. */
+function pane(pen: Pen, points: Outline, tint: string | CanvasGradient) {
+	const { ctx, layer } = pen;
+	path(pen, points);
+	ctx.save();
+	if (layer === "color") ctx.globalCompositeOperation = "destination-out";
+	ctx.fillStyle = layer === "color" ? "#000000" : tint;
+	ctx.fill();
+	ctx.restore();
+}
+
 export function area(
 	pen: Pen,
 	points: Outline,
@@ -71,13 +83,17 @@ export function area(
 	finish: Finish = "plastic",
 	height = -0.25,
 ) {
+	if (finish === "glass" && pen.layer !== "surface" && pen.layer !== "bump") {
+		pane(pen, points, fill);
+		return;
+	}
 	const style = styleFor(pen, fill, finish, height);
 	if (!style) return;
 	path(pen, points);
 	pen.ctx.fillStyle = style;
 	pen.ctx.fill();
 	// Un trait de la même couleur arrondit les angles.
-	if (isTint(fill)) return;
+	if (isTint(fill) && finish !== "glass") return;
 	pen.ctx.strokeStyle = style;
 	pen.ctx.lineWidth = 1.4;
 	pen.ctx.stroke();
@@ -127,53 +143,36 @@ export function fade(
 	return gradient;
 }
 
-const GLASS: [number, string][] = [
-	[0, "#33404b"],
-	[0.36, "#4b5a66"],
-	[0.42, "#222b33"],
-	[1, "#151b21"],
-];
+const TINT = "rgb(14 22 28 / 58%)";
+/** Vitres arrière surteintées. */
+const PRIVACY = "rgb(9 14 18 / 74%)";
 
 /** Une vitre latérale, avec son joint. */
 export function sideGlass(pen: Pen, points: Outline) {
-	const x = Math.min(...points.map(([px]) => px));
-	area(pen, points, fade(pen, [x, 4], [x + 36, 64], GLASS), "glass", -0.12);
+	area(pen, points, TINT, "glass", -0.12);
 }
 
 export function rearGlass(pen: Pen, points: Outline) {
-	area(
-		pen,
-		points,
-		fade(
-			pen,
-			[-44, 8],
-			[40, 58],
-			[
-				[0, "#33404b"],
-				[0.45, "#4b5a66"],
-				[0.5, "#222b33"],
-				[1, "#151b21"],
-			],
-		),
-		"glass",
-		-0.12,
-	);
+	area(pen, points, PRIVACY, "glass", -0.12);
 	// Fils de dégivrage, à peine visibles.
-	if (pen.layer !== "color") return;
+	if (pen.layer !== "glass") return;
 	pen.ctx.save();
 	path(pen, points);
 	pen.ctx.clip();
 	const ys = points.map(([, y]) => y);
-	for (let y = Math.min(...ys) + 4; y < Math.max(...ys); y += 4)
-		line(
+	pen.ctx.strokeStyle = "rgb(200 130 90 / 30%)";
+	pen.ctx.lineWidth = 0.5;
+	for (let y = Math.min(...ys) + 4; y < Math.max(...ys); y += 4) {
+		path(
 			pen,
 			[
 				[-90, y],
 				[90, y],
 			],
-			"rgb(190 120 80 / 16%)",
-			0.45,
+			false,
 		);
+		pen.ctx.stroke();
+	}
 	pen.ctx.restore();
 }
 
@@ -450,17 +449,7 @@ export function windscreen(pen: Pen, top: number, base: number, wide: number) {
 			[base - 6, wide - 19],
 			[base - 3, -5],
 		],
-		fade(
-			pen,
-			[top, 0],
-			[base, 40],
-			[
-				[0, "#435260"],
-				[0.4, "#566673"],
-				[0.46, "#2b3741"],
-				[1, "#1a222a"],
-			],
-		),
+		TINT,
 		"glass",
 		-0.1,
 	);
@@ -535,6 +524,7 @@ export function atlas(
 		const [rough, metal] = FINISH.paint;
 		ctx.scale(size / ATLAS.size, size / ATLAS.size);
 		ctx.fillStyle = {
+			glass: "rgb(0 0 0 / 0%)",
 			color: background,
 			surface: `rgb(0 ${Math.round(rough * 255)} ${Math.round(metal * 255)})`,
 			bump: "rgb(128 128 128)",
@@ -565,7 +555,8 @@ export function atlas(
 		}
 	}
 	const texture = new CanvasTexture(canvas);
-	texture.colorSpace = layer === "color" ? SRGBColorSpace : NoColorSpace;
+	texture.colorSpace =
+		layer === "color" || layer === "glass" ? SRGBColorSpace : NoColorSpace;
 	texture.anisotropy = 8;
 	return texture;
 }

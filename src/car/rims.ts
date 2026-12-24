@@ -13,9 +13,9 @@ type Point = [number, number];
 
 /** Couleur de la face avant et de la tranche des branches. */
 export const RIM_COLORS: Record<RimId, { face: string; edge: string }> = {
-	origine: { face: "#cfd6dc", edge: "#868f97" },
-	cinq: { face: "#c3cbd2", edge: "#22272c" },
-	turbine: { face: "#c9d0d6", edge: "#1b1f24" },
+	origine: { face: "#b4bcc3", edge: "#5b636b" },
+	cinq: { face: "#b4bcc3", edge: "#22272c" },
+	turbine: { face: "#bac2c9", edge: "#1b1f24" },
 	etoile: { face: "#1d2125", edge: "#7a4830" },
 	croisillons: { face: "#c7a04a", edge: "#8d6c26" },
 };
@@ -176,6 +176,13 @@ export function rimGeometry(id: RimId, radius: number) {
 			}),
 		);
 	const geometry = mergeGeometries([split(0), split(1)], true);
+	// Jante concave : le moyeu est en retrait du bord.
+	const points = geometry.getAttribute("position");
+	for (let i = 0; i < points.count; i++) {
+		const r = Math.hypot(points.getX(i), points.getY(i)) / radius;
+		points.setZ(i, points.getZ(i) - 0.032 * Math.max(0, 1 - r * r));
+	}
+	geometry.computeVertexNormals();
 	geometry.rotateY(Math.PI / 2);
 	known.set(key, geometry);
 	return geometry;

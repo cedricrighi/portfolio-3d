@@ -809,6 +809,7 @@ export const golf: CarSpec = {
 		{ at: 281, y: 77.5 },
 	],
 	exhausts: null,
+	windscreen: 432,
 	plates: { front: 114.5, rear: 124.5 },
 	calipers: "#30363c",
 	look: { color: "#c4cad0", rim: "turbine", lights: "blanc" },

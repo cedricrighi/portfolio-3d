@@ -6,6 +6,7 @@ import Car from "./car/Car";
 import ChaseCamera from "./car/ChaseCamera";
 import { CARS, type Garage, loadGarage, saveGarage } from "./car/cars";
 import { restingCar } from "./car/handling";
+import { IslandReflections } from "./car/reflections";
 import { CV_URL, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
 import GaragePanel from "./ui/GaragePanel";
@@ -52,14 +53,16 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				<fog attach="fog" args={["#a9e0f3", 160, 620]} />
 				<Suspense fallback={null}>
 					<Physics timeStep={1 / 60} interpolate>
-						<Island garage={garage} />
-						<Car
-							car={car}
-							dynamics={dynamics}
-							resets={resets}
-							spec={CARS[garage.car]}
-							look={garage.looks[garage.car]}
-						/>
+						<IslandReflections car={car}>
+							<Island garage={garage} />
+							<Car
+								car={car}
+								dynamics={dynamics}
+								resets={resets}
+								spec={CARS[garage.car]}
+								look={garage.looks[garage.car]}
+							/>
+						</IslandReflections>
 						<ChaseCamera
 							car={car}
 							dynamics={dynamics}

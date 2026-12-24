@@ -1,22 +1,16 @@
-import { useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo } from "react";
 import {
-	BackSide,
 	type BufferGeometry,
+	CanvasTexture,
 	ExtrudeGeometry,
 	type Group,
 	LatheGeometry,
-	Mesh,
-	MeshBasicMaterial,
 	type MeshStandardMaterial,
-	PMREMGenerator,
-	Scene,
 	Shape,
-	SphereGeometry,
 	type Texture,
 	Vector2,
-	type WebGLRenderer,
 } from "three";
+import Interior from "./Interior";
 import { bodyGeometry, flankAt } from "./bodyShape";
 import { type CarId, type CarSpec, LIGHTS, type Look, wheelsOf } from "./cars";
 import {
@@ -27,6 +21,7 @@ import {
 	mirrored,
 	plateTexture,
 } from "./paint";
+import { useReflections } from "./reflections";
 import { RIM_COLORS, rimGeometry } from "./rims";
 
 const bodies = new Map<CarId, BufferGeometry>();
@@ -38,50 +33,58 @@ function bodyOf({ id, shape }: CarSpec) {
 	return body;
 }
 
+const linings = new Map<CarId, BufferGeometry>();
+/** Caisse, vu de l'intérieur : sans le dessous, qui passerait devant les roues. */
+function liningOf(spec: CarSpec) {
+	const known = linings.get(spec.id);
+	if (known) return known;
+	const body = bodyOf(spec);
+	const lining = body.clone();
+	const height = body.getAttribute("position");
+	const corners = body.index
+		? Array.from(body.index.array)
+		: Array.from({ length: height.count }, (_, i) => i);
+	const kept: number[] = [];
+	for (let i = 0; i < corners.length; i += 3) {
+		const face = corners.slice(i, i + 3);
+		if (face.every((corner) => height.getY(corner) > 0.34)) kept.push(...face);
+	}
+	lining.setIndex(kept);
+	lining.clearGroups();
+	linings.set(spec.id, lining);
+	return lining;
+}
+
 const tires = new Map<number, BufferGeometry>();
 function tireGeometry(radius: number) {
 	const known = tires.get(radius);
 	if (known) return known;
 	const profile = [
-		[radius * 0.65, -0.1],
+		[radius * 0.755, -0.1],
 		[radius - 0.035, -0.105],
 		[radius - 0.008, -0.085],
-		[radius, -0.05],
-		[radius, 0.05],
+		[radius, -0.055],
+		[radius, -0.036],
+		[radius - 0.008, -0.034],
+		[radius - 0.008, -0.026],
+		[radius, -0.024],
+		[radius, -0.006],
+		[radius - 0.008, -0.004],
+		[radius - 0.008, 0.004],
+		[radius, 0.006],
+		[radius, 0.024],
+		[radius - 0.008, 0.026],
+		[radius - 0.008, 0.034],
+		[radius, 0.036],
+		[radius, 0.055],
 		[radius - 0.008, 0.085],
 		[radius - 0.035, 0.105],
-		[radius * 0.65, 0.1],
+		[radius * 0.755, 0.1],
 	].map(([r, x]) => new Vector2(r, x));
 	const geometry = new LatheGeometry(profile, 32);
 	geometry.rotateZ(-Math.PI / 2);
 	tires.set(radius, geometry);
 	return geometry;
-}
-
-const skies = new WeakMap<WebGLRenderer, Texture>();
-
-/** Ciel, mer et sable flous, pour que la peinture ait quelque chose à refléter. */
-function reflectionsFor(gl: WebGLRenderer) {
-	const known = skies.get(gl);
-	if (known) return known;
-	const scene = new Scene();
-	for (const [color, from, size] of [
-		["#ffffff", 0, 0.5],
-		["#9fdcf5", 0.5, 0.9],
-		["#e8f7fb", 1.4, 0.16],
-		["#56615c", 1.56, 1.6],
-	] as const)
-		scene.add(
-			new Mesh(
-				new SphereGeometry(10, 24, 12, 0, Math.PI * 2, from, size),
-				new MeshBasicMaterial({ color, side: BackSide }),
-			),
-		);
-	const generator = new PMREMGenerator(gl);
-	const { texture } = generator.fromScene(scene, 0.015);
-	generator.dispose();
-	skies.set(gl, texture);
-	return texture;
 }
 
 const spoilers = new Map<CarId, BufferGeometry>();
@@ -117,6 +120,25 @@ const plateFor = () => {
 	sharedPlate ??= plateTexture();
 	return sharedPlate;
 };
+
+let sharedShadow: Texture | null = null;
+/** Ombre douce sous la caisse, qui pose la voiture au sol. */
+function contactShadow() {
+	if (sharedShadow) return sharedShadow;
+	const canvas = document.createElement("canvas");
+	canvas.width = 128;
+	canvas.height = 256;
+	const ctx = canvas.getContext("2d");
+	if (ctx) {
+		ctx.filter = "blur(13px)";
+		ctx.fillStyle = "rgb(8 10 16 / 82%)";
+		ctx.beginPath();
+		ctx.roundRect(32, 36, 64, 184, 22);
+		ctx.fill();
+	}
+	sharedShadow = new CanvasTexture(canvas);
+	return sharedShadow;
+}
 
 const sharkFin = (() => {
 	const shape = new Shape();
@@ -156,8 +178,7 @@ export default function CarModel({
 	parts,
 	textureSize = 2048,
 }: CarModelProps) {
-	const gl = useThree((state) => state.gl);
-	const reflections = useMemo(() => reflectionsFor(gl), [gl]);
+	const reflections = useReflections();
 	const wheels = useMemo(() => wheelsOf(spec), [spec]);
 	const { color, rim } = look;
 	const lights = LIGHTS[look.lights].value;
@@ -178,6 +199,7 @@ export default function CarModel({
 				spec.views[view](pen, "#ffffff"),
 			);
 		return {
+			glass: layer("glass"),
 			surface: layer("surface"),
 			bump: layer("bump"),
 			brakes: atlas(spec.shape, 512, "#000000", "color", (pen, view) => {
@@ -195,6 +217,7 @@ export default function CarModel({
 	);
 
 	const { scale, middle, ground, halfWidth, top } = spec.shape;
+	const windscreenBase = (spec.windscreen - middle) / scale;
 	const place = ({ at, y }: { at: number; y: number }) => ({
 		y: (ground - y) / scale,
 		z: (at - middle) / scale,
@@ -209,18 +232,31 @@ export default function CarModel({
 	const bodyPaint = (
 		<meshStandardMaterial
 			color={color}
-			roughness={0.3}
-			metalness={0.14}
+			roughness={0.32}
+			metalness={0.22}
 			envMap={reflections}
-			envMapIntensity={0.5}
+			envMapIntensity={0.6}
 		/>
 	);
 
 	return (
 		<group>
+			<mesh
+				position={[0, 0.062, (wheels.front + wheels.rear) / 2]}
+				rotation={[-Math.PI / 2, 0, 0]}
+				renderOrder={1}
+			>
+				<planeGeometry args={[halfWidth * 2 + 0.9, (nose - tail) * 1.2]} />
+				<meshBasicMaterial
+					map={contactShadow()}
+					transparent
+					depthWrite={false}
+				/>
+			</mesh>
 			<group ref={parts?.body}>
 				<mesh geometry={bodyOf(spec)} castShadow>
-					<meshStandardMaterial
+					<meshPhysicalMaterial
+						key={reflections.uuid}
 						ref={parts?.paint}
 						map={paint}
 						alphaTest={0.5}
@@ -233,9 +269,33 @@ export default function CarModel({
 						metalness={1}
 						bumpMap={fixed.bump}
 						bumpScale={1.1}
+						clearcoat={0.45}
+						clearcoatRoughness={0.04}
 						emissive="#ffffff"
 						emissiveMap={fixed.brakes}
 						emissiveIntensity={0}
+					/>
+				</mesh>
+				{/* Garnitures : l'intérieur de la caisse, vu à travers les vitres. */}
+				<mesh geometry={liningOf(spec)}>
+					<meshLambertMaterial
+						map={paint}
+						color="#14171a"
+						alphaTest={0.5}
+						side={1}
+					/>
+				</mesh>
+				<Interior base={windscreenBase} />
+				<mesh geometry={bodyOf(spec)} renderOrder={2}>
+					<meshStandardMaterial
+						key={reflections.uuid}
+						map={fixed.glass}
+						transparent
+						depthWrite={false}
+						roughness={0.03}
+						metalness={0.1}
+						envMap={reflections}
+						envMapIntensity={0.9}
 					/>
 				</mesh>
 				{/* Dessous et passages de roue. */}
@@ -249,6 +309,12 @@ export default function CarModel({
 					/>
 					<meshLambertMaterial color="#0c0f13" />
 				</mesh>
+				{[wheels.front, wheels.rear].map((z) => (
+					<mesh key={z} position={[0, 0.63, z]}>
+						<boxGeometry args={[halfWidth * 2 - 0.5, 0.18, 0.7]} />
+						<meshLambertMaterial color="#0c0f13" />
+					</mesh>
+				))}
 				<mesh
 					geometry={spoilerGeometry(spec)}
 					position={[0, spoiler.y, spoiler.z]}
@@ -443,10 +509,10 @@ export default function CarModel({
 										key={material ? "tranche" : "face"}
 										attach={`material-${material}`}
 										color={tint}
-										roughness={0.28}
-										metalness={0.35}
+										roughness={0.26}
+										metalness={0.85}
 										envMap={reflections}
-										envMapIntensity={0.8}
+										envMapIntensity={1}
 									/>
 								),
 							)}
