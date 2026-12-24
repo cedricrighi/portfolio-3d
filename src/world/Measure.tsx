@@ -60,12 +60,9 @@ export default function Measure({ ready }: { ready: boolean }) {
 			// à-coups, et un lot compense les chronomètres arrondis de Safari.
 			const [BATCHES, COUNT] = [9, 6];
 			setFrameloop("never");
-			// L'horloge du jeu repart de zéro à cet instant : on la fait avancer.
-			let clock = store.getState().clock.elapsedTime * 1000;
-			const render = () => {
-				clock += 1000 / 60;
-				advance(clock / 1000, true);
-			};
+			// Toujours vers l'avant : le moteur a pu glisser une image entre deux lots.
+			const render = () =>
+				advance(store.getState().clock.elapsedTime + 1 / 60, true);
 			const read = () =>
 				context.readPixels(
 					0,
