@@ -580,6 +580,24 @@ h3 {
 	.speed {
 		top: calc(var(--top) + 50px);
 	}
+
+	/* Sous la vitesse, aligné avec « Revenir sur la piste ». */
+	.secrets-count {
+		top: calc(var(--top) + 98px);
+		min-height: 40px;
+		padding: 0 12px;
+		font-size: 0.9rem;
+	}
+
+	.news {
+		top: calc(var(--top) + 156px);
+	}
+}
+
+@media (width <= 350px) {
+	.hud nav .icon {
+		display: none;
+	}
 }
 
 /* Garage */
