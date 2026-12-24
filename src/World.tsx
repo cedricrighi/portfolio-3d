@@ -10,6 +10,7 @@ import { IslandReflections } from "./car/reflections";
 import { CV_URL, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
 import { SECRETS, type SecretId, loadSecrets, saveSecrets } from "./secrets";
+import { isTouch, useGraphics } from "./settings";
 import GaragePanel from "./ui/GaragePanel";
 import Icon from "./ui/Icon";
 import SecretsPanel from "./ui/SecretsPanel";
@@ -19,22 +20,18 @@ import SoundButton from "./ui/SoundButton";
 import Speed from "./ui/Speed";
 import StationWatcher from "./ui/StationWatcher";
 import TouchControls from "./ui/TouchControls";
+import Effects from "./world/Effects";
 import Island from "./world/Island";
 import SteadyFrames from "./world/SteadyFrames";
 import Sun from "./world/Sun";
 import type { StationId } from "./world/layout";
-import { HAZE } from "./world/palette";
-
-const isTouch = window.matchMedia("(pointer: coarse)").matches;
+import "./world/atmosphere";
+import { EXPOSURE, HAZE } from "./world/palette";
 
 export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
 	const dynamics = useRef(restingCar());
-	/** Définition de l'image : SteadyFrames la baisse si l'appareil peine. */
-	const [dpr, setDpr] = useState<number | [number, number]>([
-		1,
-		isTouch ? 1.5 : 2,
-	]);
+	const graphics = useGraphics();
 	const [resets, setResets] = useState(0);
 	const [sheet, setSheet] = useState<StationId | "menu" | "secrets" | null>(
 		null,
@@ -80,17 +77,20 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	return (
 		<div className="world">
 			<Canvas
-				flat
-				shadows="percentage"
-				dpr={dpr}
+				shadows="soft"
+				dpr={[Math.min(1, graphics.dpr), graphics.dpr]}
+				gl={{ toneMappingExposure: EXPOSURE }}
 				camera={{ near: 0.5, far: 700, fov: 52 }}
 			>
 				<color attach="background" args={[HAZE]} />
-				<fog attach="fog" args={[HAZE, 90, 640]} />
-				<SteadyFrames onSlow={setDpr} />
+				<fog attach="fog" args={[HAZE, 40, 200 + 420 * graphics.distance]} />
+				<SteadyFrames />
+				{graphics.bloom && (
+					<Effects occlusion={graphics.occlusion} samples={graphics.samples} />
+				)}
 				<Suspense fallback={null}>
 					<Physics timeStep={1 / 60} interpolate>
-						<IslandReflections car={car}>
+						<IslandReflections car={car} live={graphics.liveReflections}>
 							<Island garage={garage} car={car} found={found} onFind={find} />
 							<Car
 								car={car}
@@ -106,7 +106,7 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 							inGarage={sheet === "garage"}
 						/>
 					</Physics>
-					<Sun car={car} />
+					<Sun car={car} shadow={graphics.shadow} />
 				</Suspense>
 			</Canvas>
 

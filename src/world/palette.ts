@@ -2,12 +2,16 @@ import { Vector3 } from "three";
 
 // Fin d'après-midi en Méditerranée : teintes naturelles, partagées par tout le décor.
 
-/** Direction du soleil, bas sur l'horizon. */
-export const SUN = new Vector3(-34, 29, 26);
+/** Direction du soleil, à 29° au-dessus de l'horizon. */
+export const SUN = new Vector3(-40, 27, 27);
 
-export const HAZE = "#d3d6d0";
-export const SKY = { low: "#a9c3cf", high: "#4d7f9f" };
-export const SUNLIGHT = "#ffdfb4";
+/** Luminosité de l'image finale, réglée pour garder du détail partout. */
+export const EXPOSURE = 0.92;
+export const HAZE = "#d6d3c7";
+/** Brume du côté du soleil. */
+export const SUN_HAZE = "#ffd9a3";
+export const SKY = { low: "#9cc3d6", high: "#2f77ad" };
+export const SUNLIGHT = "#ffcb8e";
 
 export const LAND = {
 	dry: "#bcae78",
@@ -19,11 +23,11 @@ export const LAND = {
 	cliff: "#8c8475",
 };
 
-export const SEA = { shore: "#7fb0a4", shallow: "#458f94", deep: "#1f5468" };
+export const SEA = { shore: "#86c9b6", shallow: "#2f9ea3", deep: "#0f4a68" };
 
 export const WHITE = "#e9e5db";
 export const CONCRETE = "#bdb9af";
-export const STEEL = "#2a3034";
-export const ASPHALT = "#66686a";
+export const STEEL = "#343b40";
+export const ASPHALT = "#6b6f73";
 export const GRAVEL = "#bfae8a";
 export const BRICK = "#9c3f31";

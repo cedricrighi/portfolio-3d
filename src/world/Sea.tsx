@@ -45,15 +45,16 @@ void main() {
 	vec3 color = vColor * (0.86 + 0.28 * a);
 	color = mix(color, sky, grazing * 0.6);
 	float glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 90.0);
-	color += sunlight * glint * 0.55;
+	color += sunlight * glint * 2.4;
 	// L'écume va et vient sur le sable.
 	float edge = 4.2 + sin(time * 0.7 + a * 5.0) * 0.5 + (b - 0.5) * 2.2;
 	float foam = smoothstep(edge, edge - 0.7, vShore) * 0.55;
 	foam += smoothstep(0.5, 0.0, abs(vShore - edge - 1.9)) * smoothstep(0.45, 0.7, b) * 0.5;
 	color = mix(color, vec3(0.86, 0.87, 0.83), foam);
 	gl_FragColor = vec4(color, 1.0);
-	#include <colorspace_fragment>
 	#include <fog_fragment>
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
 }`;
 
 /** Distance à la côte de chaque anneau, en mètres. */

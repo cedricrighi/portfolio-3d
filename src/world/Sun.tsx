@@ -6,7 +6,10 @@ import { SUN, SUNLIGHT } from "./palette";
 const position = new Vector3();
 
 /** Soleil dont la zone d'ombre suit la voiture, pour garder des ombres nettes. */
-export default function Sun({ car }: { car: RefObject<Group | null> }) {
+export default function Sun({
+	car,
+	shadow,
+}: { car: RefObject<Group | null>; shadow: number }) {
 	const light = useRef<DirectionalLight>(null);
 	const target = useMemo(() => new Object3D(), []);
 
@@ -25,19 +28,22 @@ export default function Sun({ car }: { car: RefObject<Group | null> }) {
 
 	return (
 		<>
-			<hemisphereLight args={["#d5e2ea", "#a4977c", 1.95]} />
+			<hemisphereLight args={["#b9d3ea", "#b39a72", 2.05]} />
 			<primitive object={target} />
 			<directionalLight
 				ref={light}
 				target={target}
 				color={SUNLIGHT}
-				intensity={3}
-				castShadow
-				shadow-mapSize={[1024, 1024]}
-				shadow-camera-left={-34}
-				shadow-camera-right={34}
-				shadow-camera-top={34}
-				shadow-camera-bottom={-34}
+				intensity={4.4}
+				key={shadow}
+				castShadow={shadow > 0}
+				shadow-mapSize={[shadow || 1, shadow || 1]}
+				shadow-radius={shadow > 1024 ? 3.2 : 1.8}
+				shadow-intensity={0.92}
+				shadow-camera-left={-42}
+				shadow-camera-right={42}
+				shadow-camera-top={42}
+				shadow-camera-bottom={-42}
 				shadow-camera-far={110}
 				shadow-normalBias={0.05}
 			/>

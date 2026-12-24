@@ -127,7 +127,7 @@ const trunk = (height: number, bottom: number, top: number, color: string) =>
 		() => new Color(color),
 	);
 
-const NEEDLES: [string, string] = ["#2c3a24", "#6b7a45"];
+const NEEDLES: [string, string] = ["#3a4a2c", "#76864c"];
 
 function pine() {
 	return merge([
@@ -161,8 +161,8 @@ function cypress() {
 		trunk(0.8, 0.13, 0.12, "#6d5645"),
 		tinted(body, ([x, y, z]) =>
 			mix(
-				"#263523",
-				"#54653c",
+				"#33452d",
+				"#5f7244",
 				0.15 + y * 0.07 + noise(x * 5 + 9, y * 2 + z * 5) * 0.6,
 			),
 		),
