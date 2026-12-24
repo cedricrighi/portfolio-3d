@@ -23,7 +23,10 @@ export default function ChaseCamera({
 		car.current.getWorldDirection(direction);
 
 		const state = smooth.current;
-		const yaw = Math.atan2(direction.x, direction.z);
+		// En glisse, on regarde plutôt là où va la voiture que là où pointe le nez.
+		const { forward, lateral } = dynamics.current;
+		const slip = forward > 3 ? Math.atan2(lateral, forward) : 0;
+		const yaw = Math.atan2(direction.x, direction.z) + slip * 0.6;
 		if (!state.ready) state.yaw = yaw;
 		const gap = Math.atan2(
 			Math.sin(yaw - state.yaw),

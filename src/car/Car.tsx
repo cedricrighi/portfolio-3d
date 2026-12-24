@@ -97,7 +97,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 		for (const wheel of spinners.current)
 			if (wheel) wheel.rotation.x = pose.spin;
 
-		const braking = (input.throttle < 0 && state.forward > 0.3) || input.drift;
+		const braking = input.throttle < 0 && state.forward > 0.3;
 		for (const light of brakeLights.current?.children ?? [])
 			((light as Mesh).material as MeshBasicMaterial).color.set(
 				braking ? "#ff3a30" : "#8f1518",
