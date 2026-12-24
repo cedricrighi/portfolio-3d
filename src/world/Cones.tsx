@@ -1,0 +1,43 @@
+import { CuboidCollider, RigidBody } from "@react-three/rapier";
+
+// À renverser : un slalom devant le garage et deux rangées au paddock.
+const CONES: [number, number][] = [
+	...[14, 18, 22, 26, 30, 34].map((z): [number, number] => [-64, z]),
+	...[-38, -35, -32].map((x): [number, number] => [x, 77]),
+	...[32, 35, 38].map((x): [number, number] => [x, 77]),
+];
+
+export default function Cones() {
+	return CONES.map(([x, z]) => (
+		<RigidBody
+			key={`${x}${z}`}
+			colliders={false}
+			position={[x, 0.02, z]}
+			linearDamping={0.6}
+			angularDamping={0.8}
+		>
+			<CuboidCollider
+				args={[0.28, 0.04, 0.28]}
+				position={[0, 0.04, 0]}
+				mass={3}
+			/>
+			<CuboidCollider
+				args={[0.12, 0.34, 0.12]}
+				position={[0, 0.42, 0]}
+				mass={1}
+			/>
+			<mesh position={[0, 0.04, 0]} castShadow>
+				<boxGeometry args={[0.56, 0.08, 0.56]} />
+				<meshLambertMaterial color="#e8622c" />
+			</mesh>
+			<mesh position={[0, 0.43, 0]} castShadow>
+				<cylinderGeometry args={[0.05, 0.22, 0.7, 8]} />
+				<meshLambertMaterial color="#f0702f" flatShading />
+			</mesh>
+			<mesh position={[0, 0.46, 0]}>
+				<cylinderGeometry args={[0.112, 0.168, 0.2, 8]} />
+				<meshLambertMaterial color="#fff7ea" flatShading />
+			</mesh>
+		</RigidBody>
+	));
+}

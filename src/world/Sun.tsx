@@ -19,7 +19,7 @@ export default function Sun({ car }: { car: RefObject<Group | null> }) {
 			Math.round(position.z / 2) * 2,
 		);
 		target.position.copy(position);
-		light.current.position.copy(position).add({ x: -20, y: 36, z: -24 });
+		light.current.position.copy(position).add({ x: -20, y: 36, z: 24 });
 	});
 
 	return (

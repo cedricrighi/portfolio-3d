@@ -122,3 +122,11 @@ canvas {
 .drift:active {
 	background: #b93327;
 }
+
+.place {
+	position: absolute;
+	top: calc(max(14px, env(safe-area-inset-top)) + 58px);
+	left: max(18px, env(safe-area-inset-left));
+	font-size: 1.35rem;
+	font-weight: 800;
+}

@@ -14,7 +14,7 @@ import {
 	Quaternion,
 } from "three";
 import { readInput } from "../input";
-import { ISLAND_RADIUS, START } from "../world/layout";
+import { START, backOnTrack, isInWater } from "../world/layout";
 import PoloModel, { WHEELS } from "./PoloModel";
 import Tracks from "./Tracks";
 import { type CarDynamics, restingCar, stepCar } from "./handling";
@@ -40,9 +40,11 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 	const place = useRef(() => {
 		const { current } = rigid;
 		if (!current) return;
+		const { x, z } = current.translation();
+		const spot = backOnTrack(x, z);
 		dynamics.current = restingCar();
-		current.setTranslation({ x: START.x, y: 0, z: START.z }, true);
-		quaternion.setFromEuler(euler.set(0, START.yaw, 0));
+		current.setTranslation({ x: spot.x, y: 0, z: spot.z }, true);
+		quaternion.setFromEuler(euler.set(0, spot.yaw, 0));
 		current.setRotation(quaternion, true);
 		current.setLinvel({ x: 0, y: 0, z: 0 }, true);
 		current.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -56,7 +58,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 		const { current } = rigid;
 		if (!current) return;
 		const position = current.translation();
-		if (Math.hypot(position.x, position.z) > ISLAND_RADIUS + 1) {
+		if (isInWater(position.x, position.z)) {
 			place();
 			return;
 		}
