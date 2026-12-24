@@ -5,7 +5,13 @@ export default function Sheet({
 	labelledBy,
 	onClose,
 	children,
-}: { labelledBy: string; onClose: () => void; children: ReactNode }) {
+	docked,
+}: {
+	labelledBy: string;
+	onClose: () => void;
+	children: ReactNode;
+	docked?: boolean;
+}) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const body = useRef<HTMLDivElement>(null);
 
@@ -21,7 +27,7 @@ export default function Sheet({
 		// biome-ignore lint/a11y/useKeyWithClickEvents: le clic sur le fond double le bouton Fermer et Échap
 		<dialog
 			ref={dialog}
-			className="sheet"
+			className={docked ? "sheet sheet-docked" : "sheet"}
 			aria-labelledby={labelledBy}
 			onClose={onClose}
 			onClick={(event) => {

@@ -204,7 +204,8 @@ export function ParkingSpot({
 	color,
 	x = 0,
 	z,
-}: { color: string; x?: number; z: number }) {
+	turn = 0,
+}: { color: string; x?: number; z: number; turn?: number }) {
 	const texture = useMemo(
 		() =>
 			drawTexture(128, 224, (c) => {
@@ -218,7 +219,11 @@ export function ParkingSpot({
 		[color],
 	);
 	return (
-		<mesh position={[x, 0.05, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+		<mesh
+			position={[x, 0.05, z]}
+			rotation={[-Math.PI / 2, 0, turn]}
+			receiveShadow
+		>
 			<planeGeometry args={[3.6, 6.2]} />
 			<meshLambertMaterial map={texture} transparent />
 		</mesh>

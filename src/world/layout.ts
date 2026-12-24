@@ -246,9 +246,18 @@ export const STANDS: {
 export const SPOT_DISTANCE = 7.6;
 export const LIGHTHOUSE_SPOT = { x: 0, z: -129 };
 
+export const GARAGE_SPOT = { x: -66, z: 24 };
+/** Où sont exposées les deux voitures qu'on ne conduit pas. */
+export const SHOWROOM = [
+	{ x: -70.5, z: 17.5 },
+	{ x: -70.5, z: 30.5 },
+];
+
+export type StationId = SectionId | "garage";
+
 /** Les places où s'arrêter pour ouvrir une fiche. */
 export const STATIONS: {
-	id: SectionId;
+	id: StationId;
 	name: string;
 	x: number;
 	z: number;
@@ -262,4 +271,5 @@ export const STATIONS: {
 		reach: 3.6,
 	})),
 	{ id: "contact", name: "CV et contact", ...LIGHTHOUSE_SPOT, reach: 4.5 },
+	{ id: "garage", name: "Garage", ...GARAGE_SPOT, reach: 3.6 },
 ];

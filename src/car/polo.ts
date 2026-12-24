@@ -1,8 +1,20 @@
-import { CanvasTexture, SRGBColorSpace } from "three";
-import { ATLAS, type CarShape, type Outline, REGIONS } from "./bodyShape";
+import type { CarShape } from "./bodyShape";
+import type { CarSpec } from "./cars";
+import {
+	BLACK,
+	type Pen,
+	arches,
+	area,
+	fade,
+	glass,
+	line,
+	mirrored,
+	plate,
+	taillight,
+} from "./paint";
 
 // Relevé sur la Polo de l'app Desktop Polo : 520 px pour 3,97 m.
-export const POLO: CarShape = {
+const POLO: CarShape = {
 	scale: 131,
 	middle: 260,
 	ground: 184,
@@ -59,57 +71,7 @@ export const POLO: CarShape = {
 	wheels: { front: 417, rear: 84, axle: 144, radius: 40 },
 };
 
-type Pen = CanvasRenderingContext2D;
-
-function path(pen: Pen, points: Outline, closed = true) {
-	pen.beginPath();
-	points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
-	if (closed) pen.closePath();
-}
-
-function area(pen: Pen, points: Outline, fill: string | CanvasGradient) {
-	path(pen, points);
-	pen.fillStyle = fill;
-	pen.fill();
-	// Un trait de la même couleur arrondit les angles.
-	pen.strokeStyle = fill;
-	pen.lineWidth = 1.6;
-	pen.stroke();
-}
-
-function line(pen: Pen, points: Outline, color: string, width: number) {
-	path(pen, points, false);
-	pen.strokeStyle = color;
-	pen.lineWidth = width;
-	pen.stroke();
-}
-
-function fade(
-	pen: Pen,
-	from: [number, number],
-	to: [number, number],
-	stops: [number, string][],
-) {
-	const gradient = pen.createLinearGradient(...from, ...to);
-	for (const [at, color] of stops) gradient.addColorStop(at, color);
-	return gradient;
-}
-
-const BLACK = "#12161b";
-const glass = (pen: Pen, x: number) =>
-	fade(
-		pen,
-		[x, 8],
-		[x + 34, 66],
-		[
-			[0, "#3a4753"],
-			[0.36, "#55636f"],
-			[0.42, "#2c3640"],
-			[1, "#1b232b"],
-		],
-	);
-
-function drawSide(pen: Pen) {
+function drawSide(pen: Pen, lights: string) {
 	// Lumière sur l'épaule, ombre dessous, pli en bas de porte.
 	pen.fillStyle = fade(
 		pen,
@@ -354,7 +316,7 @@ function drawSide(pen: Pen) {
 			[492, 102],
 			[481, 102],
 		],
-		"#eef5fa",
+		lights,
 	);
 	line(
 		pen,
@@ -388,59 +350,11 @@ function drawSide(pen: Pen) {
 	pen.fillStyle = "rgb(8 12 20 / 78%)";
 	pen.fillRect(120, 157.5, 262, 8);
 
-	// Ailes : reflet au-dessus de la roue, puis découpe.
-	const { front, rear, axle, radius } = POLO.wheels;
-	for (const x of [rear, front]) {
-		pen.beginPath();
-		pen.arc(x, axle, radius + 9, Math.PI * 1.08, Math.PI * 1.92);
-		pen.strokeStyle = "rgb(255 255 255 / 20%)";
-		pen.lineWidth = 3;
-		pen.stroke();
-		pen.beginPath();
-		pen.arc(x, axle, radius + 4.4, Math.PI, 0);
-		pen.strokeStyle = "rgb(0 0 15 / 45%)";
-		pen.lineWidth = 2;
-		pen.stroke();
-		pen.save();
-		pen.globalCompositeOperation = "destination-out";
-		pen.beginPath();
-		pen.arc(x, axle, radius + 3.4, 0, Math.PI * 2);
-		pen.fill();
-		pen.fillRect(x - radius - 3.4, axle, (radius + 3.4) * 2, 40);
-		pen.restore();
-	}
-}
-
-function taillight(pen: Pen, outline: Outline) {
-	area(pen, outline, "#8e1119");
-	const xs = outline.map(([x]) => x);
-	const ys = outline.map(([, y]) => y);
-	const [left, right] = [Math.min(...xs), Math.max(...xs)];
-	const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-	const at = (u: number, v: number): [number, number] => [
-		left + (right - left) * u,
-		top + (bottom - top) * v,
-	];
-	line(
-		pen,
-		[at(0.72, 0.2), at(0.28, 0.2), at(0.26, 0.66), at(0.64, 0.66)],
-		"#ff5a4d",
-		3,
-	);
-	line(pen, [at(0.18, 0.9), at(0.68, 0.9)], "#e9d9d6", 2.2);
-}
-
-/** Dessine une moitié, puis l'autre en miroir. */
-function mirrored(pen: Pen, draw: () => void) {
-	draw();
-	pen.save();
-	pen.scale(-1, 1);
-	draw();
-	pen.restore();
+	arches(pen, POLO);
 }
 
 // Vues avant et arrière : x = 0 au milieu de la voiture.
-function drawFront(pen: Pen) {
+function drawFront(pen: Pen, lights: string) {
 	pen.fillStyle = fade(
 		pen,
 		[0, 84],
@@ -502,7 +416,7 @@ function drawFront(pen: Pen) {
 				[84, 104],
 				[73, 104],
 			],
-			"#eef5fa",
+			lights,
 		);
 		area(
 			pen,
@@ -512,7 +426,7 @@ function drawFront(pen: Pen) {
 				[99, 104],
 				[89, 104],
 			],
-			"#dfe9f0",
+			lights,
 		);
 		line(
 			pen,
@@ -729,19 +643,6 @@ function drawRear(pen: Pen) {
 	}
 }
 
-function plate(pen: Pen, y: number) {
-	pen.fillStyle = "#f7f7f2";
-	pen.fillRect(-34, y - 6, 68, 12);
-	pen.fillStyle = "#1b4fa8";
-	pen.fillRect(-34, y - 6, 5.5, 12);
-	pen.fillRect(28.5, y - 6, 5.5, 12);
-	pen.fillStyle = "#15181c";
-	pen.font = '800 10.5px "Nunito Variable", system-ui, sans-serif';
-	pen.textAlign = "center";
-	pen.textBaseline = "middle";
-	pen.fillText("CÉDRIC", 0, y + 0.8);
-}
-
 // Vue de dessus, une seule moitié : y = 0 au milieu de la voiture.
 function drawTop(pen: Pen) {
 	area(
@@ -819,83 +720,27 @@ function drawTop(pen: Pen) {
 	);
 }
 
-function atlas(
-	draw: (pen: Pen, region: keyof typeof REGIONS) => void,
-	background: string,
-) {
-	const canvas = document.createElement("canvas");
-	canvas.width = ATLAS.size;
-	canvas.height = ATLAS.size;
-	const pen = canvas.getContext("2d");
-	if (pen) {
-		pen.fillStyle = background;
-		pen.fillRect(0, 0, ATLAS.size, ATLAS.size);
-		pen.lineJoin = "round";
-		pen.lineCap = "round";
-		const zoom = ATLAS.perMeter / POLO.scale;
-		const ground = POLO.ground - ATLAS.height * POLO.scale;
-		const rows = ATLAS.height * ATLAS.perMeter;
-		for (const [name, { x, y }] of Object.entries(REGIONS)) {
-			const region = name as keyof typeof REGIONS;
-			const half = region === "front" || region === "rear";
-			pen.save();
-			pen.beginPath();
-			pen.rect(x, y, half ? 1024 : ATLAS.size, rows);
-			pen.clip();
-			pen.translate(half ? x + 512 : x, region === "top" ? y + 6 : y);
-			pen.scale(zoom, zoom);
-			if (half) pen.translate(0, -ground);
-			else
-				pen.translate(
-					(ATLAS.length / 2) * POLO.scale - POLO.middle,
-					region === "top" ? 0 : -ground,
-				);
-			draw(pen, region);
-			pen.restore();
-		}
-	}
-	const texture = new CanvasTexture(canvas);
-	texture.colorSpace = SRGBColorSpace;
-	texture.anisotropy = 8;
-	return texture;
-}
-
-export const paintTexture = (color: string) =>
-	atlas((pen, region) => {
-		const draw = {
-			side: drawSide,
-			front: drawFront,
-			rear: drawRear,
-			top: drawTop,
-		};
-		draw[region](pen);
-	}, color);
-
-/** Ce qui s'allume au freinage. */
-export const brakeTexture = () =>
-	atlas((pen, region) => {
-		if (region === "side")
-			area(
-				pen,
-				[
-					[13, 68],
-					[44, 67],
-					[40, 86],
-					[13, 87],
-				],
-				"#ff2a1e",
-			);
-		if (region === "rear")
-			mirrored(pen, () =>
-				area(
-					pen,
-					[
-						[110, 68],
-						[66, 69],
-						[69, 86],
-						[110, 86],
-					],
-					"#ff2a1e",
-				),
-			);
-	}, "#000000");
+export const polo: CarSpec = {
+	id: "polo",
+	name: "Polo",
+	shape: POLO,
+	views: { side: drawSide, front: drawFront, rear: drawRear, top: drawTop },
+	brakes: {
+		side: [
+			[13, 68],
+			[44, 67],
+			[40, 86],
+			[13, 87],
+		],
+		rear: [
+			[110, 68],
+			[66, 69],
+			[69, 86],
+			[110, 86],
+		],
+	},
+	mirrors: { x: 0.9, at: 341, y: 59, color: "#1a1e23" },
+	spoiler: { at: 54, y: 17.4, width: 1.1, tilt: -0.2, color: "#1a1e23" },
+	antenna: { at: 100, y: -2 },
+	look: { color: "#124284", rim: "origine", lights: "blanc" },
+};

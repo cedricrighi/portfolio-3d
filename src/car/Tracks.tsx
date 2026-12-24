@@ -8,7 +8,7 @@ import {
 	Object3D,
 	Vector3,
 } from "three";
-import { WHEELS } from "./PoloModel";
+import type { wheelsOf } from "./cars";
 import { type CarDynamics, isSliding } from "./handling";
 
 const SEGMENTS = 500;
@@ -18,7 +18,12 @@ const PUFFS = 36;
 export default function Tracks({
 	car,
 	dynamics,
-}: { car: RefObject<Group | null>; dynamics: RefObject<CarDynamics> }) {
+	wheels,
+}: {
+	car: RefObject<Group | null>;
+	dynamics: RefObject<CarDynamics>;
+	wheels: ReturnType<typeof wheelsOf>;
+}) {
 	const smoke = useRef<InstancedMesh>(null);
 	const store = useMemo(() => {
 		const geometry = new BufferGeometry();
@@ -46,7 +51,7 @@ export default function Tracks({
 
 		for (const [index, side] of [-1, 1].entries()) {
 			const point = group.localToWorld(
-				new Vector3(side * WHEELS.side, 0, WHEELS.rear),
+				new Vector3(side * wheels.side, 0, wheels.rear),
 			);
 			point.y = 0.045;
 			const last = store.last[index];
@@ -82,7 +87,7 @@ export default function Tracks({
 			store.nextPuff = (store.nextPuff + 1) % PUFFS;
 			puff.age = 0;
 			group.localToWorld(
-				puff.position.set(side * WHEELS.side, 0.2, WHEELS.rear - 0.2),
+				puff.position.set(side * wheels.side, 0.2, wheels.rear - 0.2),
 			);
 		}
 		store.puffs.forEach((puff, i) => {

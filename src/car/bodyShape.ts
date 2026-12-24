@@ -22,7 +22,7 @@ export interface CarShape {
 }
 
 // L'atlas : côté en haut, avant et arrière au milieu, dessus en bas.
-export const ATLAS = { size: 2048, perMeter: 512, height: 1.45, length: 4 };
+export const ATLAS = { size: 2048, perMeter: 455, height: 1.5, length: 4.5 };
 const SIDE_ROWS = ATLAS.height * ATLAS.perMeter;
 export const REGIONS = {
 	side: { x: 0, y: 0 },

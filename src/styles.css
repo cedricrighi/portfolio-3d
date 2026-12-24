@@ -460,6 +460,7 @@ h3 {
 }
 
 .quiet {
+	display: block;
 	min-height: 44px;
 	margin-top: 14px;
 	padding: 0 8px;
@@ -524,5 +525,105 @@ h3 {
 @media (width <= 480px) {
 	.speed {
 		top: calc(var(--top) + 50px);
+	}
+}
+
+/* Garage */
+
+.hud[hidden] {
+	display: none;
+}
+
+.sheet-docked {
+	width: 380px;
+	max-height: calc(100dvh - 32px);
+	margin: auto 16px auto auto;
+}
+
+.sheet-docked::backdrop {
+	background: none;
+}
+
+.choice {
+	clear: both;
+	margin: 16px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.choice legend {
+	padding: 0;
+	font-weight: 800;
+}
+
+.choice div {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 7px;
+}
+
+.choice label {
+	position: relative;
+	cursor: pointer;
+}
+
+.choice input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.option span {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 14px;
+	border-radius: 12px;
+	background: #e4f1fa;
+	font-weight: 700;
+}
+
+.option input:checked + span {
+	background: #0b4f9e;
+	color: white;
+}
+
+.choice .swatches {
+	display: grid;
+	grid-template-columns: repeat(8, 1fr);
+	max-width: 360px;
+}
+
+.swatch span {
+	display: block;
+	aspect-ratio: 1;
+	border: 2px solid rgb(20 48 74 / 25%);
+	border-radius: 50%;
+}
+
+.swatch input:checked + span {
+	border-color: var(--paper);
+	box-shadow: 0 0 0 3px var(--ink);
+}
+
+.choice input:focus-visible + span {
+	outline: 3px solid var(--ink);
+	outline-offset: 4px;
+}
+
+@media (width <= 600px) {
+	.sheet-docked {
+		width: 100%;
+		max-height: 54dvh;
+		margin: auto 0 0;
+	}
+
+	.sheet-docked .choice {
+		margin-top: 12px;
 	}
 }

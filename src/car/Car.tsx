@@ -5,7 +5,7 @@ import {
 	RigidBody,
 	useBeforePhysicsStep,
 } from "@react-three/rapier";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import {
 	Euler,
 	type Group,
@@ -14,8 +14,9 @@ import {
 } from "three";
 import { readInput } from "../input";
 import { START, backOnTrack, isInWater } from "../world/layout";
-import PoloModel, { WHEELS } from "./PoloModel";
+import CarModel from "./CarModel";
 import Tracks from "./Tracks";
+import { type CarSpec, type Look, halfLength, wheelsOf } from "./cars";
 import { type CarDynamics, restingCar, stepCar } from "./handling";
 
 const STEP = 1 / 60;
@@ -26,9 +27,12 @@ interface CarProps {
 	car: RefObject<Group | null>;
 	dynamics: RefObject<CarDynamics>;
 	resets: number;
+	spec: CarSpec;
+	look: Look;
 }
 
-export default function Car({ car, dynamics, resets }: CarProps) {
+export default function Car({ car, dynamics, resets, spec, look }: CarProps) {
+	const wheels = useMemo(() => wheelsOf(spec), [spec]);
 	const rigid = useRef<RapierRigidBody>(null);
 	const body = useRef<Group>(null);
 	const frontWheels = useRef<(Group | null)[]>([]);
@@ -90,7 +94,7 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 		const pose = lean.current;
 		pose.pitch += (-state.acceleration * 0.0028 - pose.pitch) * ease;
 		pose.roll += (state.yawRate * state.forward * 0.0032 - pose.roll) * ease;
-		pose.spin += (state.forward / WHEELS.radius) * delta;
+		pose.spin += (state.forward / wheels.radius) * delta;
 
 		body.current?.rotation.set(pose.pitch, 0, pose.roll);
 		for (const wheel of frontWheels.current)
@@ -116,17 +120,22 @@ export default function Car({ car, dynamics, resets }: CarProps) {
 				ccd
 			>
 				<CuboidCollider
-					args={[0.86, 0.55, 1.95]}
+					key={spec.id}
+					args={[spec.shape.halfWidth, 0.55, halfLength(spec) - 0.02]}
 					position={[0, 0.72, 0]}
 					mass={900}
 					friction={0.1}
 					restitution={0.15}
 				/>
 				<group ref={car}>
-					<PoloModel parts={{ body, frontWheels, spinners, paint }} />
+					<CarModel
+						spec={spec}
+						look={look}
+						parts={{ body, frontWheels, spinners, paint }}
+					/>
 				</group>
 			</RigidBody>
-			<Tracks car={car} dynamics={dynamics} />
+			<Tracks car={car} dynamics={dynamics} wheels={wheels} />
 		</>
 	);
 }

@@ -6,17 +6,48 @@ import {
 } from "@react-three/rapier";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, type Group, type InstancedMesh, Object3D } from "three";
+import CarModel from "../car/CarModel";
+import {
+	CARS,
+	type CarId,
+	type Garage as GarageState,
+	halfLength,
+} from "../car/cars";
 import { ParkingSpot } from "./Paddock";
 import { drawTexture, signTexture } from "./geometry";
 import {
 	GARAGE,
+	GARAGE_SPOT,
 	HANDBALL,
 	LIGHTHOUSE,
 	LIGHTHOUSE_SPOT,
+	SHOWROOM,
 	TENNIS,
 	VILLAGE,
 	coastRadius,
 } from "./layout";
+
+/** Les voitures qu'on ne conduit pas, garées devant le garage. */
+function Showroom({ garage }: { garage: GarageState }) {
+	const others = (Object.keys(CARS) as CarId[]).filter(
+		(id) => id !== garage.car,
+	);
+	return others.map((id, i) => (
+		<RigidBody
+			key={id}
+			type="fixed"
+			colliders={false}
+			position={[SHOWROOM[i].x, 0, SHOWROOM[i].z]}
+			rotation={[0, Math.PI / 2, 0]}
+		>
+			<CuboidCollider
+				args={[CARS[id].shape.halfWidth, 0.7, halfLength(CARS[id])]}
+				position={[0, 0.7, 0]}
+			/>
+			<CarModel spec={CARS[id]} look={garage.looks[id]} textureSize={1024} />
+		</RigidBody>
+	));
+}
 
 function Garage() {
 	const sign = useMemo(() => signTexture("Garage", "#22303f"), []);
@@ -30,6 +61,12 @@ function Garage() {
 				<planeGeometry args={[18, 24]} />
 				<meshLambertMaterial color="#6b707a" />
 			</mesh>
+			<ParkingSpot
+				color="#22303f"
+				x={GARAGE_SPOT.x}
+				z={GARAGE_SPOT.z}
+				turn={Math.PI / 2}
+			/>
 			<RigidBody
 				type="fixed"
 				colliders={false}
@@ -466,10 +503,11 @@ function Beach() {
 	);
 }
 
-export default function Places() {
+export default function Places({ garage }: { garage: GarageState }) {
 	return (
 		<>
 			<Garage />
+			<Showroom garage={garage} />
 			<Courts />
 			<Village />
 			<Lighthouse />

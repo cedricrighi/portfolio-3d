@@ -4,9 +4,11 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { Group } from "three";
 import Car from "./car/Car";
 import ChaseCamera from "./car/ChaseCamera";
+import { CARS, type Garage, loadGarage, saveGarage } from "./car/cars";
 import { restingCar } from "./car/handling";
-import { CV_URL, type SectionId, sectionById, sections } from "./content";
+import { CV_URL, sectionById, sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
+import GaragePanel from "./ui/GaragePanel";
 import Icon from "./ui/Icon";
 import SectionContent from "./ui/SectionContent";
 import Sheet from "./ui/Sheet";
@@ -15,6 +17,7 @@ import StationWatcher from "./ui/StationWatcher";
 import TouchControls from "./ui/TouchControls";
 import Island from "./world/Island";
 import Sun from "./world/Sun";
+import type { StationId } from "./world/layout";
 
 const isTouch = window.matchMedia("(pointer: coarse)").matches;
 
@@ -22,7 +25,12 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
 	const dynamics = useRef(restingCar());
 	const [resets, setResets] = useState(0);
-	const [sheet, setSheet] = useState<SectionId | "menu" | null>(null);
+	const [sheet, setSheet] = useState<StationId | "menu" | null>(null);
+	const [garage, setGarage] = useState(loadGarage);
+	const updateGarage = useCallback((next: Garage) => {
+		setGarage(next);
+		saveGarage(next);
+	}, []);
 	const reset = useCallback(() => setResets((count) => count + 1), []);
 	const close = useCallback(() => setSheet(null), []);
 
@@ -44,15 +52,25 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 				<fog attach="fog" args={["#a9e0f3", 160, 620]} />
 				<Suspense fallback={null}>
 					<Physics timeStep={1 / 60} interpolate>
-						<Island />
-						<Car car={car} dynamics={dynamics} resets={resets} />
+						<Island garage={garage} />
+						<Car
+							car={car}
+							dynamics={dynamics}
+							resets={resets}
+							spec={CARS[garage.car]}
+							look={garage.looks[garage.car]}
+						/>
+						<ChaseCamera
+							car={car}
+							dynamics={dynamics}
+							inGarage={sheet === "garage"}
+						/>
 					</Physics>
-					<ChaseCamera car={car} dynamics={dynamics} />
 					<Sun car={car} />
 				</Suspense>
 			</Canvas>
 
-			<div className="hud">
+			<div className="hud" hidden={sheet === "garage"}>
 				<nav aria-label="Accès direct">
 					<button
 						type="button"
@@ -102,12 +120,24 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 							</li>
 						))}
 					</ul>
+					<button
+						type="button"
+						className="quiet"
+						onClick={() => setSheet("garage")}
+					>
+						Changer de voiture
+					</button>
 					<button type="button" className="quiet" onClick={onLeave}>
 						Voir le site sans 3D
 					</button>
 				</Sheet>
 			)}
-			{sheet && sheet !== "menu" && (
+			{sheet === "garage" && (
+				<Sheet key="garage" labelledBy="garage-title" onClose={close} docked>
+					<GaragePanel garage={garage} onChange={updateGarage} />
+				</Sheet>
+			)}
+			{sheet && sheet !== "menu" && sheet !== "garage" && (
 				<Sheet key={sheet} labelledBy="sheet-title" onClose={close}>
 					<SectionContent section={sectionById(sheet)} titleId="sheet-title" />
 				</Sheet>

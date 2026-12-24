@@ -2,7 +2,7 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 
 // À renverser : un slalom devant le garage et deux rangées au paddock.
 const CONES: [number, number][] = [
-	...[14, 18, 22, 26, 30, 34].map((z): [number, number] => [-64, z]),
+	...[14, 18, 22, 26, 30, 34].map((z): [number, number] => [-59.5, z]),
 	...[-38, -35, -32].map((x): [number, number] => [x, 77]),
 	...[32, 35, 38].map((x): [number, number] => [x, 77]),
 ];

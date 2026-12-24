@@ -1,8 +1,7 @@
 import { type RefObject, useEffect, useState } from "react";
 import { type Group, Vector3 } from "three";
 import type { CarDynamics } from "../car/handling";
-import type { SectionId } from "../content";
-import { STATIONS, zoneAt } from "../world/layout";
+import { STATIONS, type StationId, zoneAt } from "../world/layout";
 
 /** Le message apparaît à cette distance (en mètres) du bord de la place. */
 const HINT_MARGIN = 1.8;
@@ -10,7 +9,7 @@ const HINT_MARGIN = 1.8;
 interface StationWatcherProps {
 	car: RefObject<Group | null>;
 	dynamics: RefObject<CarDynamics>;
-	onPark: (id: SectionId) => void;
+	onPark: (id: StationId) => void;
 }
 
 /** Ouvre la fiche quand la voiture s'arrête sur une place, et affiche le lieu. */
@@ -26,7 +25,7 @@ export default function StationWatcher({
 		const position = new Vector3();
 		let stoppedFor = 0;
 		// Place déjà visitée : elle se réactive quand on la quitte.
-		let visited: SectionId | null = null;
+		let visited: StationId | null = null;
 
 		const timer = setInterval(() => {
 			if (!car.current) return;
