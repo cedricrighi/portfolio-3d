@@ -16,7 +16,9 @@ import {
 import { SECRETS } from "../secrets";
 import { Triangles, type Vec3, merge, mix, tinted } from "./geometry";
 import { cliffAt, coastRadius, zoneAt } from "./layout";
+import { shared } from "./light";
 import { clamp, noise, seededRandom } from "./noise";
+import { detail } from "./surfaces";
 import { distanceToRoads, terrainAt } from "./terrain";
 
 interface Plant {
@@ -71,7 +73,7 @@ function plant() {
 		y: terrainAt(x, z) - 0.06,
 		z,
 		scale,
-		stretch: 0.88 + random() * 0.26,
+		stretch: 0.82 + random() * 0.4,
 		turn: random() * 6.28,
 		lean: (random() - 0.5) * 0.12,
 		tint,
@@ -109,12 +111,13 @@ function plant() {
 		const { x, z, inland, cliff } = spot(4);
 		if (!isFree(x, z, 3, 0.55)) continue;
 		if (placed.some((tree) => Math.hypot(tree.x - x, tree.z - z) < 5)) continue;
-		const shade = 0.84 + random() * 0.28;
+		const shade = 0.78 + random() * 0.36;
+		const warmth = random() * 0.16;
 		const tree = make(
 			x,
 			z,
-			0.8 + random() * 0.55,
-			new Color(shade, shade, shade * 0.96),
+			0.72 + random() ** 1.4 * 0.8,
+			new Color(shade * (1 + warmth), shade, shade * (0.98 - warmth)),
 		);
 		const pick = random();
 		const grove = noise(x * 0.03 + 60, z * 0.03);
@@ -427,17 +430,60 @@ function lavender(spikes: number) {
 
 /** Le vent : chaque plante ondule à son rythme, plus fort vers la cime. */
 const wind = { value: 0 };
-function windy(strength: number, base: number, side: 0 | 2) {
+function windy(strength: number, base: number, side: 0 | 2, shape = 0) {
 	const material = new MeshLambertMaterial({ vertexColors: true, side });
 	material.onBeforeCompile = (shader) => {
 		shader.uniforms.wind = wind;
+		shader.uniforms.detail = { value: detail };
+		shader.uniforms.sunlight = shared.sunlight;
+		shader.uniforms.level = shared.level;
+		shader.fragmentShader = shader.fragmentShader
+			.replace(
+				"#include <common>",
+				`#include <common>
+				uniform sampler2D detail;
+				uniform vec3 sunlight;
+				uniform vec2 level;
+				varying vec3 vLeaf;
+				varying float vSeed;`,
+			)
+			.replace(
+				"#include <map_fragment>",
+				`// Feuillage moucheté : paquets de feuilles éclairés, creux sombres.
+				float leafy = smoothstep(34.0, 6.0, vFogDepth) * ${shape > 0 ? "1.0" : "0.0"};
+				vec2 leafAt = vLeaf.xz * 0.36 + vLeaf.y * vec2(0.31, 0.23) + vSeed * 7.0;
+				vec4 leaves = texture2D(detail, leafAt);
+				vec4 boughs = texture2D(detail, leafAt * 0.31);
+				float clump = leaves.b * 1.05 + boughs.a * 0.3 + 0.04;
+				float green = step(vColor.r, vColor.g * 1.02);
+				diffuseColor.rgb *= mix(1.0, 0.46 + 0.95 * clump, leafy * (0.35 + 0.65 * green));`,
+			)
+			.replace(
+				"#include <opaque_fragment>",
+				`// À contre-jour, le soleil traverse les feuilles.
+				float through = pow(max(dot(normalize(-vViewPosition), (viewMatrix * vec4(fogSun, 0.0)).xyz), 0.0), 4.0);
+				outgoingLight += diffuseColor.rgb * sunlight * through * green * 0.55 * (1.0 - level.y) * (1.0 - ambiance.w);
+				#include <opaque_fragment>`,
+			);
 		shader.vertexShader = shader.vertexShader
-			.replace("#include <common>", "#include <common>\nuniform float wind;")
+			.replace(
+				"#include <common>",
+				"#include <common>\nuniform float wind;\nvarying vec3 vLeaf;\nvarying float vSeed;",
+			)
 			.replace(
 				"#include <begin_vertex>",
 				`#include <begin_vertex>
+				float seed = fract(instanceMatrix[3].x * 0.731 + instanceMatrix[3].z * 0.417);
+				vLeaf = position;
+				vSeed = seed;
+				// Chaque plante a sa propre silhouette, sans modèle supplémentaire.
+				vec3 lump = sin(position.yzx * vec3(1.9, 2.3, 2.1) + seed * 31.0);
+				float crown = smoothstep(${(base * 0.6).toFixed(2)}, ${(base * 1.6 + 0.2).toFixed(2)}, position.y);
+				transformed += lump * crown * ${shape.toFixed(3)};
+				// Les rafales traversent l'île d'ouest en est.
 				float gust = wind + instanceMatrix[3].x * 0.09 + instanceMatrix[3].z * 0.06;
-				float bend = ${strength.toFixed(3)} * max(position.y - ${base.toFixed(2)}, 0.0);
+				float squall = 0.65 + 0.9 * smoothstep(0.1, 0.9, sin(wind * 0.31 - instanceMatrix[3].x * 0.028 + instanceMatrix[3].z * 0.011) * 0.5 + 0.5);
+				float bend = ${strength.toFixed(3)} * squall * max(position.y - ${base.toFixed(2)}, 0.0);
 				transformed.x += bend * (sin(gust * 1.1) * 0.6 + sin(gust * 2.7 + position.y) * 0.25);
 				transformed.z += bend * sin(gust * 1.4 + 1.7) * 0.4;`,
 			);
@@ -482,7 +528,12 @@ function Forest({
 		plants.forEach((one, i) => {
 			dummy.position.set(one.x, one.y, one.z);
 			dummy.rotation.set(one.lean, one.turn, one.lean * 0.6);
-			dummy.scale.set(one.scale, one.scale * one.stretch, one.scale);
+			const wide = 0.84 + ((one.turn * 7.3) % 1) * 0.34;
+			dummy.scale.set(
+				one.scale * wide,
+				one.scale * one.stretch,
+				one.scale * (1.92 - wide) * 0.96,
+			);
 			dummy.updateMatrix();
 			mesh.current?.setMatrixAt(i, dummy.matrix);
 			mesh.current?.setColorAt(i, one.tint);
@@ -562,14 +613,14 @@ export default function Trees({
 		};
 	}, []);
 	const materials = useMemo((): Record<Kind, MeshLambertMaterial> => {
-		const tree = windy(0.016, 1.6, 2);
-		const low = windy(0.07, 0, 0);
+		const tree = windy(0.03, 1.6, 2, 0.11);
+		const low = windy(0.11, 0, 0);
 		return {
 			pine: tree,
 			olive: tree,
-			cypress: windy(0.022, 0.8, 2),
-			palm: windy(0.03, 1.5, 2),
-			bush: windy(0.03, 0.1, 0),
+			cypress: windy(0.034, 0.8, 2, 0.09),
+			palm: windy(0.05, 1.5, 2, 0.07),
+			bush: windy(0.06, 0.1, 0, 0.09),
 			lavender: windy(0.09, 0.1, 0),
 			tuft: low,
 			flower: low,

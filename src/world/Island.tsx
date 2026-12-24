@@ -42,12 +42,12 @@ export default function Island({
 			<Sky />
 			<Sea />
 			<Ground fine={plants > 0.5} />
-			<Roads />
+			<Roads fine={plants > 0.5} />
 			<Works />
 			<Paddock />
 			<ParkedCars cars={PARKED} />
 			<Spots car={car} />
-			<Coast />
+			<Coast fine={plants > 0.5} />
 			<Places garage={garage} />
 			<Trees share={plants} distance={distance} />
 			<Cones />

@@ -4,21 +4,17 @@ import {
 	CylinderCollider,
 	RigidBody,
 } from "@react-three/rapier";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { RepeatWrapping, SRGBColorSpace, TextureLoader } from "three";
 import { type SectionId, sectionById } from "../content";
+import { PROFILES, useGraphics } from "../settings";
 import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
 import { PAINTS, type Parked } from "./ParkedCars";
-import {
-	Triangles,
-	asphalt,
-	drawTexture,
-	plaster,
-	signTexture,
-} from "./geometry";
+import { Triangles, drawTexture, plaster, signTexture } from "./geometry";
 import { PADDOCK, STANDS } from "./layout";
 import { addLamp } from "./light";
 import { CONCRETE, STEEL } from "./palette";
+import { tarmacMaterial } from "./surfaces";
 
 const DEPTH = 6;
 const FLOOR = 0.028;
@@ -40,6 +36,12 @@ export function Tarmac({
 	depth,
 	height,
 }: { x: number; z: number; width: number; depth: number; height: number }) {
+	const { level } = useGraphics();
+	const paving = useMemo(
+		() => tarmacMaterial(PROFILES[level].plants > 0.5),
+		[level],
+	);
+	useEffect(() => () => paving.dispose(), [paving]);
 	const slab = useMemo(() => {
 		const [left, right] = [x - width / 2, x + width / 2];
 		const [back, front] = [z - depth / 2, z + depth / 2];
@@ -53,11 +55,7 @@ export function Tarmac({
 		);
 		return all.build();
 	}, [x, z, width, depth, height]);
-	return (
-		<mesh geometry={slab} receiveShadow>
-			<meshLambertMaterial vertexColors map={asphalt} />
-		</mesh>
-	);
+	return <mesh geometry={slab} material={paving} receiveShadow />;
 }
 
 /** Les écrans éclairent un peu plus que le blanc du décor. */

@@ -235,15 +235,15 @@ function massif(x: number, z: number) {
 	const height =
 		cover *
 		(Math.max(
-			dome(5, 3, 34) * 27,
-			dome(-14, 1, 29) * 17,
-			dome(17, -9, 25) * 15,
+			dome(3, -5, 33) * 15.5,
+			dome(-15, 1, 30) * 13,
+			dome(18, -10, 26) * 12.5,
 		) *
 			(0.62 + ridge(0.055, 7) ** 1.6 * 0.72) +
-			ridge(0.12, 21) * 5 +
+			ridge(0.12, 21) * 4 +
 			(noise(x * 0.24 + 11, z * 0.24 + 5) - 0.5) * 4.5);
 	// Des bancs de calcaire : des marches raides séparées par des replats.
-	const step = 5.2;
+	const step = 4.2;
 	const level = height / step + noise(x * 0.06, z * 0.06) * 0.9;
 	const terrace = (Math.floor(level) + smoothstep(0.38, 0.9, level % 1)) * step;
 	return lerp(

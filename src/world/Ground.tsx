@@ -4,17 +4,13 @@ import {
 	interactionGroups,
 } from "@react-three/rapier";
 import { useEffect, useMemo } from "react";
-import {
-	BufferAttribute,
-	BufferGeometry,
-	Color,
-	MeshLambertMaterial,
-} from "three";
+import { BufferAttribute, BufferGeometry, Color } from "three";
 import { GROUND_GROUP } from "../car/Car";
-import { grain, mix } from "./geometry";
+import { mix } from "./geometry";
 import { cliffAt, coastRadius } from "./layout";
 import { clamp, noise, smoothstep } from "./noise";
 import { LAND } from "./palette";
+import { earthMaterial } from "./surfaces";
 import { CELL, GRID, heights, holes, roadAt } from "./terrain";
 
 const { left, top, columns, rows } = GRID;
@@ -48,11 +44,15 @@ function tint(x: number, y: number, z: number, slope: number) {
 		8,
 		inland + (noise(x * 0.2, z * 0.2) - 0.5) * 5,
 	);
-	if (y < 3.2) color.lerp(sand, beach * (1 - cliffAt(angle) * 0.8));
+	let sandy = y < 3.2 ? beach * (1 - cliffAt(angle) * 0.8) : 0;
+	color.lerp(sand, sandy);
 	if (y < 0) color.lerp(new Color(LAND.wet), clamp(-y * 1.6));
 	const road = roadAt(x, z);
-	if (road && !road.sample.tunnel && !road.sample.bridge)
-		color.lerp(gravel, 0.55 * smoothstep(4.5, 0.5, road.edge));
+	if (road && !road.sample.tunnel && !road.sample.bridge) {
+		const shoulder = smoothstep(4.5, 0.5, road.edge);
+		color.lerp(gravel, 0.55 * shoulder);
+		sandy = Math.max(sandy, shoulder * 0.45);
+	}
 	// La roche affleure sur les pentes, avec des strates horizontales.
 	const strata =
 		noise(x * 0.05 + 9, y * 0.85) * 0.75 + noise(x * 0.3, z * 0.3) * 0.4;
@@ -60,7 +60,10 @@ function tint(x: number, y: number, z: number, slope: number) {
 	const bare =
 		smoothstep(0.42, 0.85, slope + (noise(x * 0.17, z * 0.17) - 0.5) * 0.36) +
 		smoothstep(22, 34, y) * 0.5;
-	return color.lerp(rock, clamp(bare));
+	return {
+		color: color.lerp(rock, clamp(bare)),
+		kind: [sandy * (1 - clamp(bare)), clamp(bare)],
+	};
 }
 
 function build() {
@@ -68,6 +71,7 @@ function build() {
 	const solid = { points: [] as number[], index: [] as number[] };
 	const colors = new Float32Array(columns * rows * 3);
 	const normals = new Float32Array(columns * rows * 3);
+	const kinds = new Float32Array(columns * rows * 2);
 	for (let row = 0; row < rows; row++)
 		for (let column = 0; column < columns; column++) {
 			const i = row * columns + column;
@@ -77,7 +81,9 @@ function build() {
 			const nz = heightOf(column, row - 1) - heightOf(column, row + 1);
 			const length = Math.hypot(nx, CELL * 2, nz);
 			normals.set([nx / length, (CELL * 2) / length, nz / length], i * 3);
-			const { r, g, b } = tint(x, y, z, Math.hypot(nx, nz) / (CELL * 2));
+			const { color, kind } = tint(x, y, z, Math.hypot(nx, nz) / (CELL * 2));
+			const { r, g, b } = color;
+			kinds.set(kind, i * 2);
 			colors.set([r, g, b], i * 3);
 			solid.points.push(x, y, z);
 		}
@@ -89,6 +95,7 @@ function build() {
 			const normal: number[] = [];
 			const color: number[] = [];
 			const uv: number[] = [];
+			const kind: number[] = [];
 			const index: number[] = [];
 			const vertex = (i: number) => {
 				const seen = known.get(i);
@@ -98,6 +105,7 @@ function build() {
 				normal.push(...normals.subarray(i * 3, i * 3 + 3));
 				color.push(...colors.subarray(i * 3, i * 3 + 3));
 				uv.push(x / 9, z / 9 + y / 9);
+				kind.push(kinds[i * 2], kinds[i * 2 + 1]);
 				known.set(i, known.size);
 				return known.size - 1;
 			};
@@ -127,58 +135,17 @@ function build() {
 			set("normal", normal, 3);
 			set("color", color, 3);
 			set("uv", uv, 2);
+			set("kind", kind, 2);
 			geometry.setIndex(index);
 			chunks.push(geometry);
 		}
 	return { chunks, solid };
 }
 
-/**
- * Le grain est projeté selon les trois axes, sinon il s'étire sur les parois.
- * De loin, une seconde échelle casse la répétition.
- */
-function earth(fine: boolean) {
-	const material = new MeshLambertMaterial({ vertexColors: true, map: grain });
-	// Profil Faible : une seule lecture de texture au lieu de cinq.
-	if (!fine) return material;
-	material.onBeforeCompile = (shader) => {
-		shader.vertexShader = shader.vertexShader
-			.replace(
-				"#include <common>",
-				"#include <common>\nvarying vec3 vSpot;\nvarying vec3 vSide;",
-			)
-			.replace(
-				"#include <begin_vertex>",
-				"#include <begin_vertex>\nvSpot = position;\nvSide = normal;",
-			);
-		shader.fragmentShader = shader.fragmentShader
-			.replace(
-				"#include <common>",
-				"#include <common>\nvarying vec3 vSpot;\nvarying vec3 vSide;",
-			)
-			.replace(
-				"#include <map_fragment>",
-				/* glsl */ `
-				vec3 face = pow(abs(normalize(vSide)), vec3(5.0));
-				face /= face.x + face.y + face.z;
-				vec3 at = vSpot / 9.0;
-				vec3 fine = texture2D(map, at.xz).rgb * face.y
-					+ texture2D(map, at.zy * vec2(1.0, 1.7)).rgb * face.x
-					+ texture2D(map, at.xy * vec2(1.0, 1.7)).rgb * face.z;
-				vec3 broad = texture2D(map, vSpot.xz * 0.021 + vSpot.y * 0.013).rgb;
-				// Fissures et bancs de roche sur ce qui est raide.
-				float steep = 1.0 - smoothstep(0.55, 0.85, normalize(vSide).y);
-				float layer = texture2D(map, vec2((vSpot.x + vSpot.z) * 0.006, vSpot.y * 0.09)).r;
-				diffuseColor.rgb *= fine * mix(vec3(1.0), broad, 0.5) * mix(1.0, 0.45 + layer * 0.62, steep);`,
-			);
-	};
-	return material;
-}
-
 /** Le relief de l'île, découpé en morceaux. */
 export default function Ground({ fine }: { fine: boolean }) {
 	const { chunks, solid } = useMemo(build, []);
-	const material = useMemo(() => earth(fine), [fine]);
+	const material = useMemo(() => earthMaterial(fine), [fine]);
 	useEffect(() => () => material.dispose(), [material]);
 	useEffect(
 		() => () => {

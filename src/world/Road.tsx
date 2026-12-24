@@ -1,10 +1,11 @@
 import { CuboidCollider, RigidBody } from "@react-three/rapier";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color } from "three";
-import { Triangles, type Vec3, asphalt, cobbles, grain } from "./geometry";
+import { Triangles, type Vec3, cobbles, grain } from "./geometry";
 import { PADDOCK, ROADS, type Road, type Surface } from "./layout";
 import { clamp, noise } from "./noise";
 import { BRICK, WHITE } from "./palette";
+import { tarmacMaterial } from "./surfaces";
 import { SAMPLES, type Sample, nextSample, terrainAt } from "./terrain";
 
 const PAVING: Record<Surface, string> = {
@@ -388,7 +389,9 @@ function guardRails() {
 	return { metal: metal.build(), barriers };
 }
 
-export default function Roads() {
+export default function Roads({ fine }: { fine: boolean }) {
+	const tarmac = useMemo(() => tarmacMaterial(fine), [fine]);
+	useEffect(() => () => tarmac.dispose(), [tarmac]);
 	const shapes = useMemo(
 		() => ({
 			pavement: pavement(false),
@@ -406,9 +409,7 @@ export default function Roads() {
 			<mesh geometry={shapes.banks} receiveShadow>
 				<meshLambertMaterial vertexColors map={grain} side={2} />
 			</mesh>
-			<mesh geometry={shapes.pavement} receiveShadow>
-				<meshLambertMaterial vertexColors map={asphalt} side={2} />
-			</mesh>
+			<mesh geometry={shapes.pavement} material={tarmac} receiveShadow />
 			<mesh geometry={shapes.cobble} receiveShadow>
 				<meshLambertMaterial vertexColors map={cobbles} side={2} />
 			</mesh>

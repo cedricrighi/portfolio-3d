@@ -28,6 +28,7 @@ import {
 	WebGLCubeRenderTarget,
 	type WebGLRenderer,
 } from "three";
+import { daylight } from "../world/light";
 
 const Reflections = createContext<Texture | null>(null);
 
@@ -65,7 +66,9 @@ export function useReflections() {
 /** Point de vue de la première photo à 360°, au milieu du paddock. */
 const VIEWPOINT = new Vector3(0, 1.3, 68);
 /** Distance parcourue avant de reprendre une photo. */
-const REFRESH = 14;
+const REFRESH = 10;
+/** …ou dès que l'heure a tourné. */
+const SHIFT = 0.35;
 
 const position = new Vector3();
 const clearColor = new Color();
@@ -87,10 +90,17 @@ export function IslandReflections({
 }) {
 	const gl = useThree((state) => state.gl);
 	const [texture, setTexture] = useState<Texture | null>(null);
-	const shot = useRef({ wait: 12, face: 0, done: false, from: new Vector3() });
+	const shot = useRef({
+		wait: 12,
+		face: 0,
+		done: false,
+		from: new Vector3(),
+		hour: 0,
+		cloud: 0,
+	});
 
 	const studio = useMemo(() => {
-		const cube = new WebGLCubeRenderTarget(128, {
+		const cube = new WebGLCubeRenderTarget(256, {
 			type: HalfFloatType,
 			generateMipmaps: true,
 			minFilter: LinearMipmapLinearFilter,
@@ -122,11 +132,16 @@ export function IslandReflections({
 			s.wait -= 1;
 			return;
 		}
-		if (s.done && !live) return;
 		if (s.face === 0) {
 			car.current.getWorldPosition(position);
-			if (s.done && position.distanceTo(s.from) < REFRESH) return;
+			const later =
+				Math.abs(daylight.hour - s.hour) > SHIFT ||
+				Math.abs(daylight.cloud - s.cloud) > 0.2;
+			if (s.done && !later && (!live || position.distanceTo(s.from) < REFRESH))
+				return;
 			s.from.copy(position);
+			s.hour = daylight.hour;
+			s.cloud = daylight.cloud;
 			studio.camera.position.copy(s.done ? position : VIEWPOINT);
 			if (s.done) studio.camera.position.y += 1.1;
 			studio.camera.updateMatrixWorld(true);

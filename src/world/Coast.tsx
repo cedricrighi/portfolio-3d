@@ -4,19 +4,25 @@ import {
 	CylinderCollider,
 	RigidBody,
 } from "@react-three/rapier";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
+	BufferAttribute,
+	type BufferGeometry,
 	Color,
 	IcosahedronGeometry,
 	type InstancedMesh,
+	type Material,
 	type Mesh,
+	MeshLambertMaterial,
 	Object3D,
 } from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
-import { Triangles, type Vec3, mix, plaster, tinted } from "./geometry";
+import { Triangles, type Vec3, mix, plaster } from "./geometry";
 import { HARBOUR, VIEWPOINT, cliffAt, coastRadius } from "./layout";
-import { noise, seededRandom } from "./noise";
+import { clamp, noise, seededRandom } from "./noise";
 import { LAND, WHITE } from "./palette";
+import { earthMaterial } from "./surfaces";
 import { SEA_LEVEL, distanceToRoads, terrainAt } from "./terrain";
 
 // Le littoral : port, promenade, plage, rochers et belvédère.
@@ -439,35 +445,63 @@ function scatter() {
 	return rocks;
 }
 
-function rockShape() {
-	const rock = new IcosahedronGeometry(1, 1);
+/** Bloc usé par la mer : des pans encore lisibles, mais des arêtes adoucies. */
+function rockShape(seed: number, detail: number) {
+	const ball = new IcosahedronGeometry(1, detail);
+	ball.deleteAttribute("normal");
+	ball.deleteAttribute("uv");
+	const rock = mergeVertices(ball);
 	const { position } = rock.attributes;
+	const cuts = Array.from({ length: 9 }, (_, i) => {
+		const turn = i * 2.4 + seed;
+		const y = 1 - (2 * (i + 0.5)) / 9;
+		const flat = Math.sqrt(1 - y * y);
+		return [
+			Math.cos(turn) * flat,
+			y,
+			Math.sin(turn) * flat,
+			0.7 + noise(i * 1.7 + seed, seed * 3) * 0.34,
+		];
+	});
 	for (let i = 0; i < position.count; i++) {
 		const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
-		// Des pans coupés plutôt qu'une boule.
-		const cut = Math.max(
-			Math.abs(x * 0.8 + y * 0.6),
-			Math.abs(z * 0.9 - y * 0.44),
-			Math.abs(y),
-			Math.abs(x * 0.6 - z * 0.8),
-		);
-		const bump = (0.82 / cut) * (0.86 + noise(x * 2 + 5, z * 2 + y * 2) * 0.28);
-		position.setXYZ(i, x * bump, y * bump * 0.78, z * bump);
+		// Moyenne douce des plans de coupe : les arêtes s'arrondissent d'elles-mêmes.
+		let sum = 0;
+		for (const [cx, cy, cz, limit] of cuts)
+			sum += Math.max(0, (x * cx + y * cy + z * cz) / limit) ** 9;
+		const reach =
+			sum ** (-1 / 9) * (0.95 + noise(x * 2.6 + seed, z * 2.6 + y * 2) * 0.13);
+		position.setXYZ(i, x * reach, y * reach * 0.8, z * reach);
 	}
 	rock.computeVertexNormals();
-	return tinted(rock, ([x, y, z], up) =>
-		mix(
+	const { normal } = rock.attributes;
+	const color = new Float32Array(position.count * 3);
+	for (let i = 0; i < position.count; i++) {
+		const y = position.getY(i);
+		const tone = mix(
 			LAND.cliff,
-			"#cdc3ae",
-			0.4 + up * 0.4 + (noise(x * 3, z * 3 + y * 4) - 0.5) * 0.6,
-		),
-	);
+			"#d2c8b2",
+			0.42 +
+				normal.getY(i) * 0.34 +
+				(noise(position.getX(i) * 3, position.getZ(i) * 3 + y * 4) - 0.5) * 0.5,
+		);
+		// Pied des blocs assombri par les algues et l'humidité.
+		tone.lerp(new Color("#5d5a49"), clamp(-0.1 - y) * 0.9);
+		color.set([tone.r, tone.g, tone.b], i * 3);
+	}
+	rock.setAttribute("color", new BufferAttribute(color, 3));
+	return rock;
 }
 
-function Rocks() {
+/** Blocs voisins regroupés : un secteur hors champ n'est pas dessiné. */
+const SECTORS = 7;
+
+function Boulders({
+	rocks,
+	shape,
+	material,
+}: { rocks: Rock[]; shape: BufferGeometry; material: Material }) {
 	const mesh = useRef<InstancedMesh>(null);
-	const rocks = useMemo(scatter, []);
-	const shape = useMemo(rockShape, []);
 	useLayoutEffect(() => {
 		const dummy = new Object3D();
 		const tint = new Color();
@@ -477,21 +511,60 @@ function Rocks() {
 			dummy.scale.set(size, size * (0.8 + (turn % 0.5)), size * 1.15);
 			dummy.updateMatrix();
 			mesh.current?.setMatrixAt(i, dummy.matrix);
-			mesh.current?.setColorAt(i, tint.setScalar(0.84 + (turn % 1) * 0.24));
+			mesh.current?.setColorAt(i, tint.setScalar(0.86 + (turn % 1) * 0.22));
 		});
-		if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true;
+		if (!mesh.current) return;
+		mesh.current.instanceMatrix.needsUpdate = true;
+		mesh.current.computeBoundingSphere();
 	}, [rocks]);
 	return (
+		<instancedMesh
+			ref={mesh}
+			args={[shape, material, rocks.length]}
+			castShadow
+			receiveShadow
+		/>
+	);
+}
+
+function Rocks({ fine }: { fine: boolean }) {
+	const rocks = useMemo(scatter, []);
+	const sectors = useMemo(() => {
+		const groups = Array.from({ length: SECTORS }, (): Rock[] => []);
+		for (const rock of rocks) {
+			const share = Math.atan2(rock.z, rock.x) / (Math.PI * 2) + 0.5;
+			groups[Math.floor(share * SECTORS) % SECTORS].push(rock);
+		}
+		return groups.filter((group) => group.length);
+	}, [rocks]);
+	const shapes = useMemo(
+		() => [2.1, 5.7, 9.4].map((seed) => rockShape(seed, fine ? 3 : 1)),
+		[fine],
+	);
+	const material = useMemo(
+		() =>
+			fine
+				? earthMaterial(true, true)
+				: new MeshLambertMaterial({ vertexColors: true }),
+		[fine],
+	);
+	useEffect(
+		() => () => {
+			material.dispose();
+			for (const shape of shapes) shape.dispose();
+		},
+		[material, shapes],
+	);
+	return (
 		<>
-			<instancedMesh
-				ref={mesh}
-				args={[shape, undefined, rocks.length]}
-				castShadow
-				receiveShadow
-				frustumCulled={false}
-			>
-				<meshLambertMaterial vertexColors />
-			</instancedMesh>
+			{sectors.map((group, i) => (
+				<Boulders
+					key={group[0].x}
+					rocks={group}
+					shape={shapes[i % shapes.length]}
+					material={material}
+				/>
+			))}
 			<RigidBody type="fixed" colliders={false}>
 				{rocks
 					.filter(({ size, y }) => size > 0.7 && y > 0)
@@ -507,7 +580,7 @@ function Rocks() {
 	);
 }
 
-export default function Coast() {
+export default function Coast({ fine }: { fine: boolean }) {
 	return (
 		<>
 			<Built make={harbour} map={plaster} />
@@ -516,7 +589,7 @@ export default function Coast() {
 			<Built make={promenadeLights} glow={[3.2, 2.7, 2]} />
 			<Built make={viewpoint} map={plaster} />
 			<Boats />
-			<Rocks />
+			<Rocks fine={fine} />
 			<RigidBody type="fixed" colliders={false}>
 				<CuboidCollider
 					args={[2.2, 1.6, 1.7]}
