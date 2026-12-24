@@ -61,7 +61,7 @@ export default function SoundButton({
 	return (
 		<button
 			type="button"
-			className="button sound"
+			className="button square"
 			aria-label="Son"
 			aria-pressed={context !== null}
 			title={context ? "Couper le son" : "Activer le son"}

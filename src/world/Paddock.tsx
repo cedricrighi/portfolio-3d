@@ -390,17 +390,18 @@ const LAMPS: [number, number, number][] = [
 	[-38, 72, Math.PI / 2],
 	[38, 58, -Math.PI / 2],
 	[38, 72, -Math.PI / 2],
-	[-20, 83.2, Math.PI],
-	[20, 83.2, Math.PI],
+	[-21.6, 84, Math.PI],
+	[21.6, 84, Math.PI],
 ];
-/** Voitures d'invités, garées sur les côtés. */
-const GUESTS: [number, number, number, number][] = [
-	[-41, 62.2, Math.PI / 2, 0],
-	[-41, 65.4, Math.PI / 2, 1],
-	[-41, 68.6, Math.PI / 2, 3],
-	[41, 62.2, -Math.PI / 2, 2],
-	[41, 68.6, -Math.PI / 2, 4],
+/** Voitures d'invités, garées le nez au muret. */
+const GUESTS: [number, number][] = [
+	[-29.6, 0],
+	[-26.4, 1],
+	[-16.8, 3],
+	[23.2, 2],
+	[29.6, 4],
 ];
+const GUEST_Z = 81.4;
 /** Muret entre le paddock et la piste, ouvert au milieu et sur les bords. */
 const WALLS: [number, number][] = [
 	[-22, 16],
@@ -443,8 +444,8 @@ function structures() {
 		b.tube([0, 2.3, 0], 0.34, 0, 1.7, "#566c3f", 9);
 	}
 	for (const [x, z, turn] of LAMPS) lamp(b.at(x, 0, z, turn), 5.6);
-	for (const [x, z, turn, paint] of GUESTS)
-		parkedCar(b.at(x, FLOOR, z, turn), PAINTS[paint]);
+	for (const [x, paint] of GUESTS)
+		parkedCar(b.at(x, FLOOR, GUEST_Z), PAINTS[paint]);
 	for (const [x, length] of WALLS) {
 		b.at(x, 0, 84.6);
 		b.box([0, 0, 0], [length, 0.85, 0.3], PALE);
@@ -459,13 +460,13 @@ function structures() {
 	// Allée claire devant les stands, et places des invités.
 	b.at(0, 0, 0);
 	for (const side of [-1, 1])
-		for (let i = 0; i < 5; i++) {
-			const z = 60.6 + i * 3.2;
+		for (let i = 0; i < 6; i++) {
+			const x = side * (15.2 + i * 3.2);
 			b.quad(
-				[side * 38.7, FLOOR + 0.012, z + 0.05],
-				[side * 43.4, FLOOR + 0.012, z + 0.05],
-				[side * 43.4, FLOOR + 0.012, z - 0.05],
-				[side * 38.7, FLOOR + 0.012, z - 0.05],
+				[x - 0.05, FLOOR + 0.012, 84],
+				[x + 0.05, FLOOR + 0.012, 84],
+				[x + 0.05, FLOOR + 0.012, 78.8],
+				[x - 0.05, FLOOR + 0.012, 78.8],
 				"#e6e2d6",
 			);
 		}
@@ -516,11 +517,11 @@ export default function Paddock() {
 						position={[x, 2, z]}
 					/>
 				))}
-				{GUESTS.map(([x, z]) => (
+				{GUESTS.map(([x]) => (
 					<CuboidCollider
-						key={`${x}${z}`}
-						args={[2, 0.8, 0.86]}
-						position={[x, 0.8, z]}
+						key={x}
+						args={[0.86, 0.8, 2]}
+						position={[x, 0.8, GUEST_Z]}
 					/>
 				))}
 				{WALLS.map(([x, length]) => (

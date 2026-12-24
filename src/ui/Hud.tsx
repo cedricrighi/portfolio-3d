@@ -1,0 +1,154 @@
+import { type RefObject, memo } from "react";
+import type { Group } from "three";
+import type { CarId } from "../car/cars";
+import type { CarDynamics } from "../car/handling";
+import { CV_URL } from "../content";
+import { SECRETS, type SecretId } from "../secrets";
+import { isTouch, useSettings } from "../settings";
+import type { StationId } from "../world/layout";
+import DrivingHelp from "./DrivingHelp";
+import Gauge from "./Gauge";
+import Icon from "./Icon";
+import MiniMap from "./MiniMap";
+import SoundButton from "./SoundButton";
+import StationWatcher from "./StationWatcher";
+import TouchControls from "./TouchControls";
+
+export type SheetId = StationId | "menu" | "secrets" | "settings" | "map";
+
+interface HudProps {
+	car: RefObject<Group | null>;
+	dynamics: RefObject<CarDynamics>;
+	carId: CarId;
+	found: SecretId[];
+	news: string;
+	sheet: SheetId | null;
+	help: boolean;
+	onOpen: (sheet: SheetId) => void;
+	onReset: () => void;
+	onView: () => void;
+	onHelp: (shown: boolean) => void;
+}
+
+/** Tout ce qui est posé sur la 3D pendant qu'on roule. */
+function Hud({
+	car,
+	dynamics,
+	carId,
+	found,
+	news,
+	sheet,
+	help,
+	onOpen,
+	onReset,
+	onView,
+	onHelp,
+}: HudProps) {
+	const { minimap, gauge } = useSettings();
+	const touching = isTouch && !sheet;
+	return (
+		<div
+			className="hud"
+			data-touch={isTouch || undefined}
+			hidden={sheet === "garage"}
+		>
+			<nav className="bar main-bar" aria-label="Accès direct">
+				<button type="button" className="button" onClick={() => onOpen("menu")}>
+					<Icon name="list" />
+					<span>Projets</span>
+				</button>
+				<a className="button" href={CV_URL} download>
+					<Icon name="download" />
+					<span>CV</span>
+				</a>
+				<button
+					type="button"
+					className="button"
+					onClick={() => onOpen("contact")}
+				>
+					<Icon name="mail" />
+					<span>Contact</span>
+				</button>
+				<SoundButton dynamics={dynamics} carId={carId} quiet={sheet !== null} />
+				<button
+					type="button"
+					className="button square"
+					onClick={() => onOpen("settings")}
+					aria-label="Réglages"
+					title="Réglages"
+				>
+					<Icon name="settings" />
+				</button>
+			</nav>
+
+			<div className="bar side-bar">
+				<button
+					type="button"
+					className="button"
+					onClick={() => onOpen("secrets")}
+					aria-label={`Secrets : ${found.length} sur ${SECRETS.length}`}
+					title="Secrets"
+				>
+					<Icon name="star" />
+					<b>
+						{found.length}/{SECRETS.length}
+					</b>
+				</button>
+				{!minimap && (
+					<button
+						type="button"
+						className="button square"
+						onClick={() => onOpen("map")}
+						aria-label="Carte"
+						title="Carte (M)"
+					>
+						<Icon name="map" />
+					</button>
+				)}
+				{!isTouch && (
+					<button
+						type="button"
+						className="button square"
+						onClick={onView}
+						aria-label="Changer de vue"
+						title="Changer de vue (C)"
+					>
+						<Icon name="camera" />
+					</button>
+				)}
+				<button
+					type="button"
+					className="button square"
+					onClick={onReset}
+					aria-label="Revenir sur la route"
+					title="Revenir sur la route (R)"
+				>
+					<Icon name="reset" />
+				</button>
+				<button
+					type="button"
+					className="button square"
+					onClick={() => onHelp(!help)}
+					aria-label="Commandes"
+					aria-pressed={help}
+					title="Commandes (H)"
+				>
+					<Icon name="question" />
+				</button>
+			</div>
+
+			{minimap && (
+				<MiniMap car={car} found={found} onOpen={() => onOpen("map")} />
+			)}
+			{gauge && <Gauge dynamics={dynamics} />}
+			<div className="messages" hidden={sheet !== null}>
+				<output className="news">{news}</output>
+				<StationWatcher car={car} dynamics={dynamics} onPark={onOpen} />
+			</div>
+			{help && <DrivingHelp dynamics={dynamics} onDone={() => onHelp(false)} />}
+			{touching && <TouchControls onView={onView} />}
+		</div>
+	);
+}
+
+export default memo(Hud);

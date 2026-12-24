@@ -1,16 +1,19 @@
 import { type ReactNode, useEffect, useRef } from "react";
 
+import Icon from "./Icon";
+
 /** Fiche par-dessus la 3D : la balise dialog gère le focus et la touche Échap. */
 export default function Sheet({
 	labelledBy,
 	onClose,
 	children,
-	docked,
+	kind = "",
 }: {
 	labelledBy: string;
 	onClose: () => void;
 	children: ReactNode;
-	docked?: boolean;
+	/** "docked" : sur le côté, pour voir la 3D changer. "wide" : grand format. */
+	kind?: "" | "docked" | "wide";
 }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const body = useRef<HTMLDivElement>(null);
@@ -27,7 +30,7 @@ export default function Sheet({
 		// biome-ignore lint/a11y/useKeyWithClickEvents: le clic sur le fond double le bouton Fermer et Échap
 		<dialog
 			ref={dialog}
-			className={docked ? "sheet sheet-docked" : "sheet"}
+			className={`sheet ${kind && `sheet-${kind}`}`}
 			aria-labelledby={labelledBy}
 			onClose={onClose}
 			onClick={(event) => {
@@ -36,8 +39,8 @@ export default function Sheet({
 		>
 			<div className="sheet-body" ref={body} tabIndex={-1}>
 				<form method="dialog">
-					<button type="submit" className="close">
-						Fermer
+					<button type="submit" className="close" aria-label="Fermer">
+						<Icon name="close" />
 					</button>
 				</form>
 				{children}

@@ -1,4 +1,5 @@
 import { Component, type ReactNode, Suspense, lazy, useState } from "react";
+import Loading from "./ui/Loading";
 import SimplePage from "./ui/SimplePage";
 
 // La 3D se charge à part : la version simple reste légère.
@@ -47,7 +48,7 @@ export default function App() {
 
 	return (
 		<Guard fallback={<SimplePage />}>
-			<Suspense fallback={<output className="loading">Chargement…</output>}>
+			<Suspense fallback={<Loading />}>
 				<World onLeave={() => setInWorld(false)} />
 			</Suspense>
 		</Guard>

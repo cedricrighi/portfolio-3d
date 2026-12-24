@@ -9,6 +9,14 @@ const PATHS = {
 		"M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.5a8 8 0 0 1 0 11",
 	muted: "M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9.5l5 5m0-5-5 5",
 	list: "M5 7h14M5 12h14M5 17h14",
+	settings:
+		"M4 7h9m5 0h2M4 17h3m5 0h8M15.5 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4M9.5 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4",
+	camera:
+		"M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.2a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2",
+	reset: "M5 5v5h5M5.6 10A7.3 7.3 0 1 1 4.8 14",
+	close: "m6 6 12 12M18 6 6 18",
+	drift: "M8 4c0 4 5 4 5 8s-5 4-5 8M14 4c0 4 5 4 5 8s-5 4-5 8",
+	map: "m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14m6-12v14",
 };
 
 export type IconName = keyof typeof PATHS;
@@ -22,7 +30,7 @@ export default function Icon({ name }: { name: IconName }) {
 			height="20"
 			fill="none"
 			stroke="currentColor"
-			strokeWidth="1.8"
+			strokeWidth="1.7"
 			strokeLinecap="round"
 			strokeLinejoin="round"
 			aria-hidden="true"

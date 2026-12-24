@@ -48,12 +48,13 @@ export function readInput(): CarInput {
 }
 
 /** Raccourcis : la position des touches, comme pour la conduite. */
-export type Shortcut = "reset" | "camera" | "map";
+export type Shortcut = "reset" | "camera" | "map" | "help";
 const SHORTCUTS: Record<string, Shortcut> = {
 	KeyR: "reset",
 	KeyC: "camera",
 	// M est à droite du L sur un clavier AZERTY, d'où la lecture de la lettre.
 	m: "map",
+	h: "help",
 };
 
 export function listenToKeyboard(onShortcut: (name: Shortcut) => void) {

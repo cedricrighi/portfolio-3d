@@ -1,18 +1,67 @@
 import { type PointerEvent, useEffect, useRef } from "react";
 import { touch } from "../input";
+import Icon from "./Icon";
 
-const REACH = 48;
+/** Course du volant, en pixels de chaque côté du centre. */
+const REACH = 62;
+/** Zone morte au centre, en part de la course. */
+const DEAD = 0.06;
 
-/** Joystick à gauche (accélérer, reculer, tourner), dérapage à droite. */
-export default function TouchControls() {
-	const knob = useRef<HTMLDivElement>(null);
-	const active = useRef<number | null>(null);
+/** Une pédale ou un bouton qui agit tant que le doigt est posé. */
+function Hold({
+	className,
+	label,
+	onChange,
+	children,
+}: {
+	className: string;
+	label: string;
+	onChange: (held: boolean) => void;
+	children: React.ReactNode;
+}) {
+	const set = (held: boolean) => (event: PointerEvent<HTMLButtonElement>) => {
+		if (held) event.currentTarget.setPointerCapture(event.pointerId);
+		event.currentTarget.toggleAttribute("data-held", held);
+		onChange(held);
+	};
+	return (
+		<button
+			type="button"
+			className={className}
+			aria-label={label}
+			onPointerDown={set(true)}
+			onPointerUp={set(false)}
+			onPointerCancel={set(false)}
+			onContextMenu={(event) => event.preventDefault()}
+		>
+			{children}
+		</button>
+	);
+}
 
-	const release = () => {
-		active.current = null;
-		touch.steer = 0;
-		touch.throttle = 0;
-		if (knob.current) knob.current.style.transform = "";
+/** Pouce gauche : direction. Pouce droit : gaz, frein, dérapage, caméra. */
+export default function TouchControls({ onView }: { onView: () => void }) {
+	const wheel = useRef<HTMLDivElement>(null);
+	const finger = useRef<{ id: number; from: number } | null>(null);
+	const pedals = useRef({ gas: false, brake: false });
+
+	const press = (pedal: "gas" | "brake") => (held: boolean) => {
+		pedals.current[pedal] = held;
+		const { gas, brake } = pedals.current;
+		// Les deux à la fois : le frein gagne, comme sur la route.
+		touch.throttle = brake ? -1 : gas ? 1 : 0;
+	};
+	const turn = (share: number) => {
+		const amount = Math.max(0, Math.abs(share) - DEAD) / (1 - DEAD);
+		// Précis autour du centre, franc en bout de course.
+		touch.steer = Math.sign(share) * amount ** 1.45;
+		wheel.current?.style.setProperty("--turn", String(share));
+	};
+	const release = (event: PointerEvent) => {
+		if (finger.current?.id !== event.pointerId) return;
+		finger.current = null;
+		wheel.current?.removeAttribute("data-held");
+		turn(0);
 	};
 
 	useEffect(
@@ -24,61 +73,53 @@ export default function TouchControls() {
 		[],
 	);
 
-	const move = (event: PointerEvent<HTMLDivElement>) => {
-		if (active.current !== event.pointerId) return;
-		const box = event.currentTarget.getBoundingClientRect();
-		let x = event.clientX - (box.left + box.width / 2);
-		let y = event.clientY - (box.top + box.height / 2);
-		const length = Math.hypot(x, y);
-		if (length > REACH) {
-			x *= REACH / length;
-			y *= REACH / length;
-		}
-		if (knob.current)
-			knob.current.style.transform = `translate(${x}px, ${y}px)`;
-		const steer = x / REACH;
-		const throttle = -y / REACH;
-		touch.steer = Math.sign(steer) * Math.max(0, Math.abs(steer) - 0.12) * 1.14;
-		// Plein gaz dès la moitié de la course, pour tourner sans ralentir.
-		touch.throttle =
-			Math.abs(throttle) < 0.18 ? 0 : Math.max(-1, Math.min(1, throttle * 2));
-	};
-
-	const setDrift = (value: boolean) => () => {
-		touch.drift = value;
-	};
-
 	return (
 		<div className="touch">
 			<div
-				className="stick"
+				className="wheel"
+				ref={wheel}
 				onPointerDown={(event) => {
-					if (active.current !== null) return;
-					active.current = event.pointerId;
+					if (finger.current) return;
+					// Le centre est là où le pouce se pose : pas besoin de viser.
+					finger.current = { id: event.pointerId, from: event.clientX };
 					event.currentTarget.setPointerCapture(event.pointerId);
-					move(event);
+					event.currentTarget.setAttribute("data-held", "");
 				}}
-				onPointerMove={move}
-				onPointerUp={(event) => {
-					if (event.pointerId === active.current) release();
+				onPointerMove={(event) => {
+					if (finger.current?.id !== event.pointerId) return;
+					const shift = (event.clientX - finger.current.from) / REACH;
+					turn(Math.max(-1, Math.min(1, shift)));
 				}}
+				onPointerUp={release}
 				onPointerCancel={release}
 			>
-				<div className="knob" ref={knob} />
+				<span className="wheel-knob" />
 			</div>
-			<button
-				type="button"
-				className="drift"
-				onPointerDown={(event) => {
-					event.currentTarget.setPointerCapture(event.pointerId);
-					touch.drift = true;
-				}}
-				onPointerUp={setDrift(false)}
-				onPointerCancel={setDrift(false)}
-				onContextMenu={(event) => event.preventDefault()}
-			>
-				Déraper
-			</button>
+			<div className="pedals">
+				<button
+					type="button"
+					className="round"
+					onClick={onView}
+					aria-label="Changer de vue"
+				>
+					<Icon name="camera" />
+				</button>
+				<Hold
+					className="round"
+					label="Déraper"
+					onChange={(held) => {
+						touch.drift = held;
+					}}
+				>
+					<Icon name="drift" />
+				</Hold>
+				<Hold className="pedal brake" label="Freiner" onChange={press("brake")}>
+					<i />
+				</Hold>
+				<Hold className="pedal gas" label="Accélérer" onChange={press("gas")}>
+					<i />
+				</Hold>
+			</div>
 		</div>
 	);
 }

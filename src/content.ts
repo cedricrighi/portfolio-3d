@@ -35,6 +35,8 @@ export interface Section {
 	name: string;
 	/** Une ligne pour le menu. */
 	summary: string;
+	/** Une ligne pour le stand, si elle diffère du menu. */
+	activity?: string;
 	text: string;
 	picture?: string;
 	techs?: string[];
@@ -50,6 +52,7 @@ export const sections: Section[] = [
 		id: "noctalis",
 		name: "Noctalis",
 		summary: "Mon alternance : applis mobiles, AWS, sites web",
+		activity: "Développement web et mobile",
 		text: "Je suis apprenti développeur chez Noctalis depuis octobre 2025. J'ai participé à la migration des deux applis de l'agence de JavaScript vers TypeScript, refait les panneaux d'administration avec Vite et ajouté des fonctionnalités : abonnements, authentification, jeux.",
 		techs: ["React Native", "TypeScript", "Vite"],
 		apps: [

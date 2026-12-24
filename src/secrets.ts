@@ -33,8 +33,8 @@ export const SECRETS: Secret[] = [
 		name: "Flacon de parfum",
 		clue: "Ça sent bon au milieu des maisons.",
 		story: "Après les voitures, il y a les parfums.",
-		x: VILLAGE.x,
-		z: VILLAGE.z,
+		x: VILLAGE.x + 0.6,
+		z: VILLAGE.z - 14.8,
 	},
 	{
 		id: "turbo",
@@ -55,7 +55,7 @@ export const SECRETS: Secret[] = [
 	{
 		id: "mini-polo",
 		name: "Mini Polo",
-		clue: "Le gardien du phare a une petite sœur à ta voiture, bien cachée.",
+		clue: "Le gardien du phare a une petite sœur à votre voiture, bien cachée.",
 		story: "La même que la grande, en format étagère.",
 		x: LIGHTHOUSE.x,
 		z: LIGHTHOUSE.z - 7.5,

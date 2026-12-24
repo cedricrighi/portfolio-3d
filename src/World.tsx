@@ -7,24 +7,24 @@ import ChaseCamera, { VIEWS } from "./car/ChaseCamera";
 import { CARS, type Garage, loadGarage, saveGarage } from "./car/cars";
 import { restingCar } from "./car/handling";
 import { IslandReflections } from "./car/reflections";
-import { CV_URL, sectionById, sections } from "./content";
+import { sections } from "./content";
 import { listenToKeyboard, pauseInput } from "./input";
 import { SECRETS, type SecretId, loadSecrets, saveSecrets } from "./secrets";
-import { isTouch, settings, updateSettings, useGraphics } from "./settings";
+import { settings, updateSettings, useGraphics, useSettings } from "./settings";
+import { hasSeenHelp } from "./ui/DrivingHelp";
 import GaragePanel from "./ui/GaragePanel";
-import Icon from "./ui/Icon";
+import Hud, { type SheetId } from "./ui/Hud";
+import Loading from "./ui/Loading";
+import MapPanel from "./ui/MapPanel";
 import SecretsPanel from "./ui/SecretsPanel";
 import SectionContent from "./ui/SectionContent";
+import SettingsPanel from "./ui/SettingsPanel";
 import Sheet from "./ui/Sheet";
-import SoundButton from "./ui/SoundButton";
-import Speed from "./ui/Speed";
-import StationWatcher from "./ui/StationWatcher";
-import TouchControls from "./ui/TouchControls";
 import Effects from "./world/Effects";
+import FirstFrame from "./world/FirstFrame";
 import Island from "./world/Island";
 import SteadyFrames from "./world/SteadyFrames";
 import Sun from "./world/Sun";
-import type { StationId } from "./world/layout";
 import "./world/atmosphere";
 import { EXPOSURE, HAZE } from "./world/palette";
 
@@ -37,10 +37,11 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	const car = useRef<Group>(null);
 	const dynamics = useRef(restingCar());
 	const graphics = useGraphics();
+	const { calm } = useSettings();
 	const [resets, setResets] = useState(0);
-	const [sheet, setSheet] = useState<StationId | "menu" | "secrets" | null>(
-		null,
-	);
+	const [sheet, setSheet] = useState<SheetId | null>(null);
+	const section = sections.find(({ id }) => id === sheet);
+	const [help, setHelp] = useState(() => !hasSeenHelp());
 	const [garage, setGarage] = useState(loadGarage);
 	const updateGarage = useCallback((next: Garage) => {
 		setGarage(next);
@@ -59,12 +60,14 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 			const name = SECRETS.find((secret) => secret.id === id)?.name;
 			setNews(
 				next.length === SECRETS.length
-					? `${name} ! Tu as les cinq secrets : la peinture Or t'attend au garage.`
+					? `${name} ! Vous avez les cinq secrets : la peinture Or vous attend au garage.`
 					: `Secret trouvé : ${name}. ${next.length} sur ${SECRETS.length}.`,
 			);
 		},
 		[found, updateSecrets],
 	);
+	const [ready, setReady] = useState(false);
+	const onReady = useCallback(() => setReady(true), []);
 	const reset = useCallback(() => setResets((count) => count + 1), []);
 	const close = useCallback(() => setSheet(null), []);
 
@@ -73,6 +76,8 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 			listenToKeyboard((shortcut) => {
 				if (shortcut === "reset") reset();
 				if (shortcut === "camera") nextView();
+				if (shortcut === "help") setHelp((shown) => !shown);
+				if (shortcut === "map") setSheet("map");
 			}),
 		[reset],
 	);
@@ -85,9 +90,18 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 		pauseInput(sheet !== null);
 		return () => pauseInput(false);
 	}, [sheet]);
+	// La touche M referme aussi la carte.
+	useEffect(() => {
+		if (sheet !== "map") return;
+		const down = (event: KeyboardEvent) => {
+			if (event.key.toLowerCase() === "m" && !event.repeat) close();
+		};
+		window.addEventListener("keydown", down);
+		return () => window.removeEventListener("keydown", down);
+	}, [sheet, close]);
 
 	return (
-		<div className="world">
+		<div className="world" data-calm={calm || undefined}>
 			<Canvas
 				shadows="soft"
 				dpr={[Math.min(1, graphics.dpr), graphics.dpr]}
@@ -127,61 +141,24 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 						/>
 					</Physics>
 					<Sun car={car} shadow={graphics.shadow} />
+					<FirstFrame onReady={onReady} />
 				</Suspense>
 			</Canvas>
 
-			<div className="hud" hidden={sheet === "garage"}>
-				<nav aria-label="Accès direct">
-					<button
-						type="button"
-						className="button"
-						onClick={() => setSheet("menu")}
-					>
-						<Icon name="list" />
-						Projets
-					</button>
-					<a className="button" href={CV_URL} download>
-						<Icon name="download" />
-						CV
-					</a>
-					<button
-						type="button"
-						className="button"
-						onClick={() => setSheet("contact")}
-					>
-						<Icon name="mail" />
-						Contact
-					</button>
-					<SoundButton
-						dynamics={dynamics}
-						carId={garage.car}
-						quiet={sheet !== null}
-					/>
-				</nav>
-				<StationWatcher car={car} dynamics={dynamics} onPark={setSheet} />
-				<button type="button" className="button reset" onClick={reset}>
-					Revenir sur la piste
-				</button>
-				{!isTouch && (
-					<p className="help">
-						Flèches ou ZQSD pour rouler, Espace pour déraper, R pour revenir sur
-						la piste
-					</p>
-				)}
-				<Speed dynamics={dynamics} />
-				<button
-					type="button"
-					className="button secrets-count"
-					onClick={() => setSheet("secrets")}
-				>
-					<Icon name="star" />
-					<span>
-						Secrets {found.length}/{SECRETS.length}
-					</span>
-				</button>
-				<output className="news">{news}</output>
-			</div>
-			{isTouch && !sheet && <TouchControls />}
+			<Loading ready={ready} />
+			<Hud
+				car={car}
+				dynamics={dynamics}
+				carId={garage.car}
+				found={found}
+				news={news}
+				sheet={sheet}
+				help={help}
+				onOpen={setSheet}
+				onReset={reset}
+				onView={nextView}
+				onHelp={setHelp}
+			/>
 
 			{sheet === "menu" && (
 				<Sheet key="menu" labelledBy="menu-title" onClose={close}>
@@ -196,20 +173,23 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 							</li>
 						))}
 					</ul>
-					<button
-						type="button"
-						className="quiet"
-						onClick={() => setSheet("garage")}
-					>
-						Changer de voiture
-					</button>
-					<button type="button" className="quiet" onClick={onLeave}>
-						Voir le site sans 3D
-					</button>
+					<div className="settings-actions">
+						<button type="button" onClick={() => setSheet("garage")}>
+							Changer de voiture
+						</button>
+						<button type="button" onClick={onLeave}>
+							Voir le site sans 3D
+						</button>
+					</div>
 				</Sheet>
 			)}
 			{sheet === "garage" && (
-				<Sheet key="garage" labelledBy="garage-title" onClose={close} docked>
+				<Sheet
+					key="garage"
+					labelledBy="garage-title"
+					onClose={close}
+					kind="docked"
+				>
 					<GaragePanel
 						hasGold={found.length === SECRETS.length}
 						garage={garage}
@@ -217,22 +197,37 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 					/>
 				</Sheet>
 			)}
+			{sheet === "settings" && (
+				<Sheet
+					key="settings"
+					labelledBy="settings-title"
+					onClose={close}
+					kind="docked"
+				>
+					<SettingsPanel
+						onHelp={() => {
+							setHelp(true);
+							close();
+						}}
+						onLeave={onLeave}
+					/>
+				</Sheet>
+			)}
+			{sheet === "map" && (
+				<Sheet key="map" labelledBy="map-title" onClose={close} kind="wide">
+					<MapPanel car={car} found={found} />
+				</Sheet>
+			)}
 			{sheet === "secrets" && (
 				<Sheet key="secrets" labelledBy="secrets-title" onClose={close}>
 					<SecretsPanel found={found} onHideAgain={() => updateSecrets([])} />
 				</Sheet>
 			)}
-			{sheet &&
-				sheet !== "menu" &&
-				sheet !== "garage" &&
-				sheet !== "secrets" && (
-					<Sheet key={sheet} labelledBy="sheet-title" onClose={close}>
-						<SectionContent
-							section={sectionById(sheet)}
-							titleId="sheet-title"
-						/>
-					</Sheet>
-				)}
+			{section && (
+				<Sheet key={section.id} labelledBy="sheet-title" onClose={close}>
+					<SectionContent section={section} titleId="sheet-title" />
+				</Sheet>
+			)}
 		</div>
 	);
 }

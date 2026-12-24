@@ -13,8 +13,8 @@ export default function SecretsPanel({
 			</h2>
 			<p className="text">
 				{complete
-					? "Tu as tout trouvé. La peinture Or est disponible au garage."
-					: "Cinq objets sont cachés sur l'île. Roule dessus pour les ramasser. Une surprise t'attend au garage si tu les trouves tous."}
+					? "Vous avez tout trouvé. La peinture Or est disponible au garage."
+					: "Cinq objets sont cachés sur l'île. Roulez dessus pour les ramasser. Une surprise vous attend au garage si vous les trouvez tous."}
 			</p>
 			<ul className="secrets">
 				{SECRETS.map(({ id, name, clue, story }) => {
