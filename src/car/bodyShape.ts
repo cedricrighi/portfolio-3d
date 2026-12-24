@@ -57,6 +57,14 @@ const FLANK: Outline = [
 	[0.96, 0.935],
 ];
 
+/** Demi-largeur du flanc à une hauteur donnée (m), pour y poser une pièce. */
+export const flankAt = ({ halfWidth, belt }: CarShape, y: number) =>
+	halfWidth *
+	interpolate(
+		FLANK.map(([h, w]) => [(h / 0.96) * belt, w]),
+		Math.min(y, belt),
+	);
+
 const SIDE_POINTS = 16;
 const TOP_POINTS = 9;
 
@@ -219,7 +227,7 @@ function pickRegion(
 ): keyof typeof REGIONS {
 	const side = Math.abs(x);
 	// Sous les vitres, les optiques débordent sur l'arrondi du capot.
-	const low = height < 0.8;
+	const low = height < 0.88;
 	if (z > side && z > y * (low ? 0.4 : 0.95)) return "front";
 	if (-z > side && -z > y * 0.8) return "rear";
 	return y > side * (low ? 2 : 1.05) ? "top" : "side";

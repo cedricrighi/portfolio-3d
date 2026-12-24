@@ -5,7 +5,7 @@ import type { Pen, View } from "./paint";
 import { polo } from "./polo";
 
 export type CarId = "polo" | "golf" | "leon";
-export type RimId = "origine" | "cinq" | "turbine" | "croisillons";
+export type RimId = "origine" | "cinq" | "turbine" | "etoile" | "croisillons";
 export type LightsId = "blanc" | "jaune" | "bleu";
 
 export interface Look {
@@ -29,8 +29,20 @@ export interface CarSpec {
 	brakes: { side: Outline; rear: Outline };
 	/** Couleur null : celle de la carrosserie. */
 	mirrors: Part & { x: number; color: string | null };
-	spoiler: Part & { width: number; tilt: number; color: string | null };
-	antenna: Part | null;
+	/** Prolonge le toit au-dessus de la lunette. */
+	spoiler: Part & { width: number; length: number; tilt: number };
+	antenna: Part & { kind: "tige" | "requin" };
+	handles: Part[];
+	/** Sorties d'échappement, en mètres. */
+	exhausts: {
+		x: number[];
+		y: number;
+		color: string;
+		kind: "rond" | "rectangle";
+	} | null;
+	/** Hauteur des plaques, lue sur le dessin de côté. */
+	plates: { front: number; rear: number };
+	calipers: string;
 	/** Apparence de départ. */
 	look: Look;
 }
@@ -40,7 +52,7 @@ export const CARS: Record<CarId, CarSpec> = { polo, golf, leon };
 export const COLORS = [
 	{ name: "Bleu nuit", value: "#124284" },
 	{ name: "Blanc", value: "#c4cad0" },
-	{ name: "Gris graphite", value: "#454d55" },
+	{ name: "Gris graphite", value: "#474e57" },
 	{ name: "Noir", value: "#15171b" },
 	{ name: "Rouge", value: "#a5161d" },
 	{ name: "Vert", value: "#1d5b43" },
@@ -52,6 +64,7 @@ export const RIMS: { id: RimId; name: string }[] = [
 	{ id: "origine", name: "10 branches" },
 	{ id: "cinq", name: "5 branches" },
 	{ id: "turbine", name: "Turbine" },
+	{ id: "etoile", name: "Étoile cuivre" },
 	{ id: "croisillons", name: "Croisillons" },
 ];
 

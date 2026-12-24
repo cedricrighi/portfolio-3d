@@ -1,26 +1,33 @@
-import { useLoader, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo } from "react";
 import {
 	BackSide,
 	type BufferGeometry,
+	ExtrudeGeometry,
 	type Group,
 	LatheGeometry,
 	Mesh,
 	MeshBasicMaterial,
 	type MeshStandardMaterial,
 	PMREMGenerator,
-	SRGBColorSpace,
 	Scene,
+	Shape,
 	SphereGeometry,
 	type Texture,
-	TextureLoader,
 	Vector2,
 	type WebGLRenderer,
 } from "three";
-import { bodyGeometry } from "./bodyShape";
+import { bodyGeometry, flankAt } from "./bodyShape";
 import { type CarId, type CarSpec, LIGHTS, type Look, wheelsOf } from "./cars";
-import { area, atlas, mirrored } from "./paint";
-import { drawRim } from "./rims";
+import {
+	BLACK,
+	type Layer,
+	area,
+	atlas,
+	mirrored,
+	plateTexture,
+} from "./paint";
+import { RIM_COLORS, rimGeometry } from "./rims";
 
 const bodies = new Map<CarId, BufferGeometry>();
 function bodyOf({ id, shape }: CarSpec) {
@@ -62,7 +69,7 @@ function reflectionsFor(gl: WebGLRenderer) {
 		["#ffffff", 0, 0.5],
 		["#9fdcf5", 0.5, 0.9],
 		["#e8f7fb", 1.4, 0.16],
-		["#7d8a80", 1.56, 1.6],
+		["#56615c", 1.56, 1.6],
 	] as const)
 		scene.add(
 			new Mesh(
@@ -71,11 +78,61 @@ function reflectionsFor(gl: WebGLRenderer) {
 			),
 		);
 	const generator = new PMREMGenerator(gl);
-	const { texture } = generator.fromScene(scene, 0.03);
+	const { texture } = generator.fromScene(scene, 0.015);
 	generator.dispose();
 	skies.set(gl, texture);
 	return texture;
 }
+
+const spoilers = new Map<CarId, BufferGeometry>();
+
+/** Becquet : dans la ligne du toit, bord de fuite légèrement creusé. */
+function spoilerGeometry({ id, spoiler: { width, length } }: CarSpec) {
+	const known = spoilers.get(id);
+	if (known) return known;
+	const half = width / 2;
+	const shape = new Shape();
+	shape.moveTo(-half + 0.05, 0.05);
+	shape.lineTo(half - 0.05, 0.05);
+	shape.lineTo(half, -length * 0.55);
+	shape.lineTo(half - 0.04, -length);
+	shape.quadraticCurveTo(0, -length + 0.07, -half + 0.04, -length);
+	shape.lineTo(-half, -length * 0.55);
+	shape.closePath();
+	const geometry = new ExtrudeGeometry(shape, {
+		depth: 0.014,
+		bevelEnabled: true,
+		bevelSize: 0.01,
+		bevelThickness: 0.009,
+		bevelSegments: 2,
+		curveSegments: 12,
+	});
+	geometry.rotateX(Math.PI / 2);
+	spoilers.set(id, geometry);
+	return geometry;
+}
+
+let sharedPlate: Texture | null = null;
+const plateFor = () => {
+	sharedPlate ??= plateTexture();
+	return sharedPlate;
+};
+
+const sharkFin = (() => {
+	const shape = new Shape();
+	shape.moveTo(0.09, 0);
+	shape.quadraticCurveTo(-0.01, 0.05, -0.06, 0.075);
+	shape.lineTo(-0.08, 0);
+	shape.closePath();
+	const geometry = new ExtrudeGeometry(shape, {
+		depth: 0.012,
+		bevelSize: 0.008,
+		bevelThickness: 0.01,
+		bevelSegments: 2,
+	});
+	geometry.translate(0, 0, -0.006);
+	return geometry.rotateY(-Math.PI / 2);
+})();
 
 export interface CarParts {
 	body: RefObject<Group | null>;
@@ -102,51 +159,62 @@ export default function CarModel({
 	const gl = useThree((state) => state.gl);
 	const reflections = useMemo(() => reflectionsFor(gl), [gl]);
 	const wheels = useMemo(() => wheelsOf(spec), [spec]);
-	const tire = tireGeometry(wheels.radius);
-	const { color, rim: rimId } = look;
+	const { color, rim } = look;
 	const lights = LIGHTS[look.lights].value;
 
 	const paint = useMemo(
 		() =>
-			atlas(spec.shape, textureSize, color, (pen, view) =>
+			atlas(spec.shape, textureSize, color, "color", (pen, view) =>
 				spec.views[view](pen, lights),
 			),
 		[spec, textureSize, color, lights],
 	);
 	useEffect(() => () => paint.dispose(), [paint]);
 
-	const brakes = useMemo(
-		() =>
-			atlas(spec.shape, 512, "#000000", (pen, view) => {
+	// Matières, relief et feux ne dépendent pas de la couleur choisie.
+	const fixed = useMemo(() => {
+		const layer = (name: Layer) =>
+			atlas(spec.shape, textureSize / 2, "", name, (pen, view) =>
+				spec.views[view](pen, "#ffffff"),
+			);
+		return {
+			surface: layer("surface"),
+			bump: layer("bump"),
+			brakes: atlas(spec.shape, 512, "#000000", "color", (pen, view) => {
 				if (view === "side") area(pen, spec.brakes.side, "#ff2a1e");
 				if (view === "rear")
 					mirrored(pen, () => area(pen, spec.brakes.rear, "#ff2a1e"));
 			}),
-		[spec],
+		};
+	}, [spec, textureSize]);
+	useEffect(
+		() => () => {
+			for (const texture of Object.values(fixed)) texture.dispose();
+		},
+		[fixed],
 	);
-	useEffect(() => () => brakes.dispose(), [brakes]);
 
-	const original = useLoader(
-		TextureLoader,
-		`${import.meta.env.BASE_URL}img/polo-wheel.webp`,
-	);
-	original.colorSpace = SRGBColorSpace;
-	original.anisotropy = 4;
-	const drawn = useMemo(
-		() => (rimId === "origine" ? null : drawRim(rimId)),
-		[rimId],
-	);
-	useEffect(() => () => drawn?.dispose(), [drawn]);
-
-	const { scale, middle, ground } = spec.shape;
+	const { scale, middle, ground, halfWidth, top } = spec.shape;
 	const place = ({ at, y }: { at: number; y: number }) => ({
 		y: (ground - y) / scale,
 		z: (at - middle) / scale,
 	});
 	const mirror = place(spec.mirrors);
 	const spoiler = place(spec.spoiler);
-	const antenna = spec.antenna && place(spec.antenna);
-	const rimSize = wheels.radius * 0.79;
+	const antenna = place(spec.antenna);
+	const tail = (top[0][0] - middle) / scale;
+	const nose = (top[top.length - 1][0] - middle) / scale;
+	const rimSize = wheels.radius * 0.76;
+
+	const bodyPaint = (
+		<meshStandardMaterial
+			color={color}
+			roughness={0.3}
+			metalness={0.14}
+			envMap={reflections}
+			envMapIntensity={0.5}
+		/>
+	);
 
 	return (
 		<group>
@@ -158,11 +226,15 @@ export default function CarModel({
 						alphaTest={0.5}
 						shadowSide={2}
 						envMap={reflections}
-						envMapIntensity={0.55}
-						roughness={0.28}
-						metalness={0.12}
+						envMapIntensity={0.6}
+						roughnessMap={fixed.surface}
+						roughness={1}
+						metalnessMap={fixed.surface}
+						metalness={1}
+						bumpMap={fixed.bump}
+						bumpScale={1.1}
 						emissive="#ffffff"
-						emissiveMap={brakes}
+						emissiveMap={fixed.brakes}
 						emissiveIntensity={0}
 					/>
 				</mesh>
@@ -170,52 +242,145 @@ export default function CarModel({
 				<mesh position={[0, 0.44, (wheels.front + wheels.rear) / 2]} castShadow>
 					<boxGeometry
 						args={[
-							spec.shape.halfWidth * 2 - 0.52,
+							halfWidth * 2 - 0.52,
 							0.36,
-							wheels.front - wheels.rear + 0.66,
+							wheels.front - wheels.rear + 0.92,
 						]}
 					/>
 					<meshLambertMaterial color="#0c0f13" />
 				</mesh>
 				<mesh
+					geometry={spoilerGeometry(spec)}
 					position={[0, spoiler.y, spoiler.z]}
-					rotation={[spec.spoiler.tilt, 0, 0]}
+					rotation={[-spec.spoiler.tilt, 0, 0]}
 					castShadow
 				>
-					<boxGeometry args={[spec.spoiler.width, 0.03, 0.2]} />
-					<meshStandardMaterial
-						color={spec.spoiler.color ?? color}
-						roughness={0.35}
-						envMap={reflections}
-						envMapIntensity={0.15}
-					/>
+					{bodyPaint}
 				</mesh>
-				{[-1, 1].map((side) => (
-					<group
-						key={side}
-						position={[side * spec.mirrors.x, mirror.y, mirror.z]}
+				{spec.antenna.kind === "requin" ? (
+					<mesh geometry={sharkFin} position={[0, antenna.y, antenna.z]}>
+						{bodyPaint}
+					</mesh>
+				) : (
+					<mesh
+						position={[0, antenna.y + 0.05, antenna.z - 0.05]}
+						rotation={[-0.85, 0, 0]}
 					>
-						<mesh scale={[0.115, 0.075, 0.075]} castShadow>
-							<sphereGeometry args={[1, 16, 10]} />
-							<meshStandardMaterial
-								color={spec.mirrors.color ?? color}
-								roughness={0.3}
-								envMap={reflections}
-								envMapIntensity={0.6}
-							/>
-						</mesh>
-						<mesh position={[side * -0.1, -0.05, 0.02]}>
-							<boxGeometry args={[0.12, 0.035, 0.07]} />
-							<meshLambertMaterial color="#12161b" />
-						</mesh>
-					</group>
-				))}
-				{antenna && (
-					<mesh position={[0, antenna.y, antenna.z]} rotation={[-0.75, 0, 0]}>
-						<cylinderGeometry args={[0.006, 0.014, 0.14, 6]} />
-						<meshLambertMaterial color="#12161b" />
+						<cylinderGeometry args={[0.004, 0.01, 0.17, 6]} />
+						<meshLambertMaterial color={BLACK} />
 					</mesh>
 				)}
+				{(["front", "rear"] as const).map((end) => {
+					const front = end === "front";
+					return (
+						<group
+							key={end}
+							position={[
+								0,
+								(ground - spec.plates[end]) / scale,
+								front ? nose + 0.026 : tail - 0.026,
+							]}
+							rotation={[0, front ? 0 : Math.PI, 0]}
+						>
+							<mesh>
+								<boxGeometry args={[0.53, 0.118, 0.018]} />
+								<meshLambertMaterial color={BLACK} />
+							</mesh>
+							<mesh position={[0, 0, 0.0095]}>
+								<planeGeometry args={[0.52, 0.11]} />
+								<meshStandardMaterial map={plateFor()} roughness={0.35} />
+							</mesh>
+						</group>
+					);
+				})}
+				{spec.exhausts?.x.map((x) => (
+					<mesh
+						key={x}
+						position={[x, spec.exhausts?.y ?? 0, tail + 0.06]}
+						rotation={[Math.PI / 2, 0, 0]}
+						scale={
+							spec.exhausts?.kind === "rectangle"
+								? [1.5, 1, 0.75]
+								: [0.62, 1, 0.62]
+						}
+					>
+						<cylinderGeometry
+							args={[
+								0.052,
+								0.052,
+								0.12,
+								spec.exhausts?.kind === "rectangle" ? 6 : 16,
+								1,
+								true,
+							]}
+						/>
+						<meshStandardMaterial
+							color={spec.exhausts?.color}
+							side={2}
+							roughness={0.25}
+							metalness={0.8}
+							envMap={reflections}
+						/>
+						<mesh position={[0, 0.02, 0]}>
+							<cylinderGeometry args={[0.05, 0.05, 0.01, 16]} />
+							<meshBasicMaterial color="#050607" />
+						</mesh>
+					</mesh>
+				))}
+				{[-1, 1].map((side) => (
+					<group key={side}>
+						{spec.handles.map((handle) => {
+							const { y, z } = place(handle);
+							return (
+								<mesh
+									key={handle.at}
+									position={[
+										side * (flankAt(spec.shape, y) + 0.012),
+										y + 0.006,
+										z,
+									]}
+									rotation={[Math.PI / 2, 0, 0]}
+									scale={[0.55, 1, 0.9]}
+								>
+									<capsuleGeometry args={[0.02, 0.15, 3, 8]} />
+									{bodyPaint}
+								</mesh>
+							);
+						})}
+						<group position={[side * spec.mirrors.x, mirror.y, mirror.z]}>
+							{/* Coque arrondie vers l'avant, glace vers l'arrière. */}
+							<mesh
+								scale={[0.12, 0.075, 0.1]}
+								rotation={[Math.PI / 2, 0, 0]}
+								castShadow
+							>
+								<sphereGeometry
+									args={[1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]}
+								/>
+								<meshStandardMaterial
+									color={spec.mirrors.color ?? color}
+									side={2}
+									roughness={0.3}
+									envMap={reflections}
+									envMapIntensity={0.6}
+								/>
+							</mesh>
+							<mesh rotation={[0, Math.PI, 0]} scale={[0.115, 0.095, 1]}>
+								<circleGeometry args={[1, 20]} />
+								<meshStandardMaterial
+									color="#7d8e9a"
+									roughness={0.05}
+									metalness={0.9}
+									envMap={reflections}
+								/>
+							</mesh>
+							<mesh position={[side * -0.1, -0.055, 0.03]}>
+								<boxGeometry args={[0.13, 0.035, 0.07]} />
+								<meshLambertMaterial color={BLACK} />
+							</mesh>
+						</group>
+					</group>
+				))}
 			</group>
 			{[
 				[-1, wheels.front],
@@ -230,35 +395,61 @@ export default function CarModel({
 						if (parts && index < 2) parts.frontWheels.current[index] = node;
 					}}
 				>
+					{/* L'étrier ne tourne pas avec la roue. */}
+					<mesh
+						position={[side * 0.035, 0.05, z > 0 ? -0.125 : 0.125]}
+						rotation={[z > 0 ? 0.4 : -0.4, 0, 0]}
+					>
+						<boxGeometry args={[0.05, 0.15, 0.065]} />
+						<meshLambertMaterial color={spec.calipers} />
+					</mesh>
 					<group
 						ref={(node) => {
 							if (parts) parts.spinners.current[index] = node;
 						}}
 					>
-						<mesh geometry={tire} castShadow>
+						<mesh geometry={tireGeometry(wheels.radius)} castShadow>
 							<meshLambertMaterial color="#1b1d20" side={2} />
 						</mesh>
-						<mesh position={[side * 0.04, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-							<cylinderGeometry
-								args={[rimSize - 0.005, rimSize - 0.005, 0.06, 24]}
-							/>
-							<meshLambertMaterial color="#121417" />
+						<mesh
+							position={[side * -0.02, 0, 0]}
+							rotation={[0, 0, Math.PI / 2]}
+						>
+							<cylinderGeometry args={[rimSize, rimSize, 0.02, 24]} />
+							<meshLambertMaterial color="#0b0d10" />
 						</mesh>
 						<mesh
-							position={[side * 0.092, 0, 0]}
-							rotation={[0, (side * Math.PI) / 2, 0]}
+							position={[side * 0.012, 0, 0]}
+							rotation={[0, 0, Math.PI / 2]}
 						>
-							<circleGeometry args={[rimSize, 32]} />
-							<meshStandardMaterial
-								key={rimId}
-								map={drawn ?? original}
-								transparent
-								alphaTest={0.4}
-								roughness={0.35}
-								metalness={0.2}
-								envMap={reflections}
-								envMapIntensity={0.6}
+							<cylinderGeometry
+								args={[rimSize * 0.64, rimSize * 0.64, 0.018, 28]}
 							/>
+							<meshStandardMaterial
+								color="#80868c"
+								roughness={0.4}
+								metalness={0.6}
+								envMap={reflections}
+							/>
+						</mesh>
+						<mesh
+							geometry={rimGeometry(rim, rimSize)}
+							position={[side * 0.068, 0, 0]}
+							rotation={[0, side > 0 ? 0 : Math.PI, 0]}
+						>
+							{[RIM_COLORS[rim].face, RIM_COLORS[rim].edge].map(
+								(tint, material) => (
+									<meshStandardMaterial
+										key={material ? "tranche" : "face"}
+										attach={`material-${material}`}
+										color={tint}
+										roughness={0.28}
+										metalness={0.35}
+										envMap={reflections}
+										envMapIntensity={0.8}
+									/>
+								),
+							)}
 						</mesh>
 					</group>
 				</group>

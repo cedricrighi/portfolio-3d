@@ -1,224 +1,430 @@
-import { CanvasTexture, SRGBColorSpace } from "three";
+import { CanvasTexture, NoColorSpace, SRGBColorSpace } from "three";
 import { ATLAS, type CarShape, type Outline, REGIONS } from "./bodyShape";
 
 // Outils de dessin communs à toutes les voitures. Les coordonnées sont celles
 // du dessin de côté : 131 px par mètre, le sol à y = 184.
+//
+// Chaque voiture est dessinée une seule fois, mais rendue en trois couches :
+// la couleur, l'aspect (mat, brillant, métal) et le relief.
 
-export type Pen = CanvasRenderingContext2D;
+export type Layer = "color" | "surface" | "bump";
+export type Finish = "glass" | "lamp" | "chrome" | "plastic" | "gloss";
 
-export function path(pen: Pen, points: Outline, closed = true) {
-	pen.beginPath();
-	points.forEach(([x, y], i) => (i ? pen.lineTo(x, y) : pen.moveTo(x, y)));
-	if (closed) pen.closePath();
+/** Rugosité et part de métal de chaque matière. */
+const FINISH: Record<Finish | "paint", [number, number]> = {
+	paint: [0.3, 0.14],
+	glass: [0.05, 0],
+	lamp: [0.08, 0.2],
+	chrome: [0.16, 0.95],
+	plastic: [0.62, 0],
+	gloss: [0.14, 0],
+};
+
+export interface Pen {
+	ctx: CanvasRenderingContext2D;
+	layer: Layer;
 }
 
-export function area(pen: Pen, points: Outline, fill: string | CanvasGradient) {
+export const BLACK = "#12161b";
+export const CHROME = "#dfe5ea";
+export const SEAM = "rgb(4 8 20 / 78%)";
+const RED = "#8a0f18";
+const GLOW = "#ff4a3c";
+
+const isTint = (color: unknown) =>
+	typeof color === "string" && color.startsWith("rgb(");
+
+/** Traduit une couleur dans la couche en cours. null : rien à dessiner. */
+function styleFor(
+	{ layer }: Pen,
+	color: string | CanvasGradient,
+	finish: Finish,
+	height: number,
+) {
+	if (layer === "color") return color;
+	// Un voile clair ou sombre suggère un pli : on en fait un vrai relief.
+	if (isTint(color)) {
+		if (layer === "surface") return null;
+		const [red, , , , alpha] =
+			(color as string).match(/[\d.]+/g)?.map(Number) ?? [];
+		const strength = ((alpha ?? 50) / 100) * 0.7;
+		return `rgb(${red > 128 ? "255 255 255" : "0 0 0"} / ${strength})`;
+	}
+	if (layer === "surface") {
+		const [rough, metal] = FINISH[finish];
+		return `rgb(0 ${Math.round(rough * 255)} ${Math.round(metal * 255)})`;
+	}
+	const gray = Math.round(128 + height * 127);
+	return `rgb(${gray} ${gray} ${gray})`;
+}
+
+export function path({ ctx }: Pen, points: Outline, closed = true) {
+	ctx.beginPath();
+	points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+	if (closed) ctx.closePath();
+}
+
+export function area(
+	pen: Pen,
+	points: Outline,
+	fill: string | CanvasGradient,
+	finish: Finish = "plastic",
+	height = -0.25,
+) {
+	const style = styleFor(pen, fill, finish, height);
+	if (!style) return;
 	path(pen, points);
-	pen.fillStyle = fill;
-	pen.fill();
+	pen.ctx.fillStyle = style;
+	pen.ctx.fill();
 	// Un trait de la même couleur arrondit les angles.
-	pen.strokeStyle = fill;
-	pen.lineWidth = 1.6;
-	pen.stroke();
+	if (isTint(fill)) return;
+	pen.ctx.strokeStyle = style;
+	pen.ctx.lineWidth = 1.4;
+	pen.ctx.stroke();
 }
 
-export function line(pen: Pen, points: Outline, color: string, width: number) {
+export function line(
+	pen: Pen,
+	points: Outline,
+	color: string,
+	width: number,
+	finish: Finish = "plastic",
+	height = 0.3,
+) {
+	const style = styleFor(pen, color, finish, height);
+	if (!style) return;
 	path(pen, points, false);
-	pen.strokeStyle = color;
-	pen.lineWidth = width;
-	pen.stroke();
+	pen.ctx.strokeStyle = style;
+	pen.ctx.lineWidth = width;
+	pen.ctx.stroke();
+}
+
+export function disc(
+	pen: Pen,
+	x: number,
+	y: number,
+	radius: number,
+	color: string | CanvasGradient,
+	finish: Finish = "lamp",
+	height = 0,
+) {
+	const style = styleFor(pen, color, finish, height);
+	if (!style) return;
+	pen.ctx.beginPath();
+	pen.ctx.arc(x, y, radius, 0, Math.PI * 2);
+	pen.ctx.fillStyle = style;
+	pen.ctx.fill();
 }
 
 export function fade(
-	pen: Pen,
+	{ ctx }: Pen,
 	from: [number, number],
 	to: [number, number],
 	stops: [number, string][],
 ) {
-	const gradient = pen.createLinearGradient(...from, ...to);
+	const gradient = ctx.createLinearGradient(...from, ...to);
 	for (const [at, color] of stops) gradient.addColorStop(at, color);
 	return gradient;
 }
 
-export const BLACK = "#12161b";
-export const glass = (pen: Pen, x: number) =>
-	fade(
-		pen,
-		[x, 8],
-		[x + 34, 66],
-		[
-			[0, "#3a4753"],
-			[0.36, "#55636f"],
-			[0.42, "#2c3640"],
-			[1, "#1b232b"],
-		],
-	);
+const GLASS: [number, string][] = [
+	[0, "#33404b"],
+	[0.36, "#4b5a66"],
+	[0.42, "#222b33"],
+	[1, "#151b21"],
+];
 
-export function arches(pen: Pen, shape: CarShape) {
-	// Ailes : reflet au-dessus de la roue, puis découpe.
-	const { front, rear, axle, radius } = shape.wheels;
-	for (const x of [rear, front]) {
-		pen.beginPath();
-		pen.arc(x, axle, radius + 9, Math.PI * 1.08, Math.PI * 1.92);
-		pen.strokeStyle = "rgb(255 255 255 / 20%)";
-		pen.lineWidth = 3;
-		pen.stroke();
-		pen.beginPath();
-		pen.arc(x, axle, radius + 4.4, Math.PI, 0);
-		pen.strokeStyle = "rgb(0 0 15 / 45%)";
-		pen.lineWidth = 2;
-		pen.stroke();
-		pen.save();
-		pen.globalCompositeOperation = "destination-out";
-		pen.beginPath();
-		pen.arc(x, axle, radius + 3.4, 0, Math.PI * 2);
-		pen.fill();
-		pen.fillRect(x - radius - 3.4, axle, (radius + 3.4) * 2, 40);
-		pen.restore();
-	}
+/** Une vitre latérale, avec son joint. */
+export function sideGlass(pen: Pen, points: Outline) {
+	const x = Math.min(...points.map(([px]) => px));
+	area(pen, points, fade(pen, [x, 4], [x + 36, 64], GLASS), "glass", -0.12);
 }
 
-export function taillight(pen: Pen, outline: Outline) {
-	area(pen, outline, "#8e1119");
+export function rearGlass(pen: Pen, points: Outline) {
+	area(
+		pen,
+		points,
+		fade(
+			pen,
+			[-44, 8],
+			[40, 58],
+			[
+				[0, "#33404b"],
+				[0.45, "#4b5a66"],
+				[0.5, "#222b33"],
+				[1, "#151b21"],
+			],
+		),
+		"glass",
+		-0.12,
+	);
+	// Fils de dégivrage, à peine visibles.
+	if (pen.layer !== "color") return;
+	pen.ctx.save();
+	path(pen, points);
+	pen.ctx.clip();
+	const ys = points.map(([, y]) => y);
+	for (let y = Math.min(...ys) + 4; y < Math.max(...ys); y += 4)
+		line(
+			pen,
+			[
+				[-90, y],
+				[90, y],
+			],
+			"rgb(190 120 80 / 16%)",
+			0.45,
+		);
+	pen.ctx.restore();
+}
+
+/** Remplit un contour d'un motif de calandre. */
+export function grille(
+	pen: Pen,
+	outline: Outline,
+	pattern: "lames" | "losanges" | "alveoles",
+	pitch: number,
+	color = "#3b454e",
+) {
+	area(pen, outline, BLACK, "plastic", -0.75);
+	const { ctx } = pen;
+	ctx.save();
+	path(pen, outline);
+	ctx.clip();
 	const xs = outline.map(([x]) => x);
 	const ys = outline.map(([, y]) => y);
 	const [left, right] = [Math.min(...xs), Math.max(...xs)];
 	const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
-	const at = (u: number, v: number): [number, number] => [
-		left + (right - left) * u,
-		top + (bottom - top) * v,
-	];
-	line(
+	if (pattern === "lames")
+		for (let y = top + pitch * 0.7; y < bottom; y += pitch)
+			line(
+				pen,
+				[
+					[left, y],
+					[right, y],
+				],
+				color,
+				pitch * 0.3,
+				"gloss",
+				0.1,
+			);
+	if (pattern === "losanges")
+		for (
+			let x = left - (bottom - top);
+			x < right + (bottom - top);
+			x += pitch
+		) {
+			const run = (bottom - top) * 1.5;
+			line(
+				pen,
+				[
+					[x, top],
+					[x + run, bottom],
+				],
+				color,
+				0.75,
+				"gloss",
+				0.1,
+			);
+			line(
+				pen,
+				[
+					[x + run, top],
+					[x, bottom],
+				],
+				color,
+				0.75,
+				"gloss",
+				0.1,
+			);
+		}
+	if (pattern === "alveoles") {
+		let odd = false;
+		for (let y = top; y < bottom + pitch; y += pitch * 0.8) {
+			for (let x = left + (odd ? pitch / 2 : 0); x < right + pitch; x += pitch)
+				disc(pen, x, y, pitch * 0.34, "#050709", "plastic", -1);
+			odd = !odd;
+		}
+	}
+	ctx.restore();
+}
+
+/** Une optique ronde : cerclage, lentille et éclat. */
+export function projector(
+	pen: Pen,
+	x: number,
+	y: number,
+	radius: number,
+	tint: string,
+) {
+	disc(pen, x, y, radius, "#0c1014", "gloss", -0.2);
+	disc(pen, x, y, radius * 0.86, "#aab6c0", "chrome", 0);
+	disc(pen, x, y, radius * 0.7, "#2a343d", "lamp", -0.2);
+	disc(pen, x, y, radius * 0.52, tint, "lamp", 0.4);
+	if (pen.layer === "color")
+		disc(pen, x - radius * 0.16, y - radius * 0.2, radius * 0.17, "#ffffff");
+}
+
+/** Corps de feu arrière rouge, dégradé pour donner de la profondeur. */
+export function redLamp(pen: Pen, outline: Outline) {
+	const ys = outline.map(([, y]) => y);
+	area(
 		pen,
-		[at(0.72, 0.2), at(0.28, 0.2), at(0.26, 0.66), at(0.64, 0.66)],
-		"#ff5a4d",
-		3,
+		outline,
+		fade(
+			pen,
+			[0, Math.min(...ys)],
+			[0, Math.max(...ys)],
+			[
+				[0, "#c01c24"],
+				[0.45, RED],
+				[1, "#5d0910"],
+			],
+		),
+		"lamp",
+		0.35,
 	);
-	line(pen, [at(0.18, 0.9), at(0.68, 0.9)], "#e9d9d6", 2.2);
+}
+
+export const glow = (pen: Pen, points: Outline, width: number) => {
+	line(pen, points, "#b5161f", width * 1.9, "lamp", 0.3);
+	line(pen, points, GLOW, width, "lamp", 0.5);
+};
+
+/** Feux de jour : un halo puis le trait blanc. */
+export function daylight(pen: Pen, points: Outline, width: number) {
+	line(pen, points, "#93a6b5", width * 1.9, "lamp", 0.2);
+	line(pen, points, "#ffffff", width, "lamp", 0.4);
+}
+
+/** Plaque d'immatriculation, posée en volume sur les pare-chocs. */
+export function plateTexture() {
+	const canvas = document.createElement("canvas");
+	canvas.width = 512;
+	canvas.height = 110;
+	const ctx = canvas.getContext("2d");
+	if (ctx) {
+		ctx.fillStyle = "#12161b";
+		ctx.fillRect(0, 0, 512, 110);
+		ctx.fillStyle = "#f4f4ee";
+		ctx.fillRect(7, 7, 498, 96);
+		ctx.fillStyle = "#1b4fa8";
+		ctx.fillRect(7, 7, 44, 96);
+		ctx.fillRect(461, 7, 44, 96);
+		ctx.fillStyle = "#ffffff";
+		ctx.font = '700 26px "Nunito Variable", system-ui, sans-serif';
+		ctx.textAlign = "center";
+		ctx.fillText("F", 29, 90);
+		ctx.fillText("11", 483, 90);
+		ctx.fillStyle = "#15181c";
+		ctx.font = '800 82px "Nunito Variable", system-ui, sans-serif';
+		ctx.textBaseline = "middle";
+		ctx.fillText("CÉDRIC", 256, 62);
+	}
+	const texture = new CanvasTexture(canvas);
+	texture.colorSpace = SRGBColorSpace;
+	texture.anisotropy = 8;
+	return texture;
 }
 
 /** Dessine une moitié, puis l'autre en miroir. */
-export function mirrored(pen: Pen, draw: () => void) {
+export function mirrored({ ctx }: Pen, draw: () => void) {
 	draw();
-	pen.save();
-	pen.scale(-1, 1);
+	ctx.save();
+	ctx.scale(-1, 1);
 	draw();
-	pen.restore();
+	ctx.restore();
 }
-
-export function plate(pen: Pen, y: number) {
-	pen.fillStyle = "#12161b";
-	pen.fillRect(-35.2, y - 7.2, 70.4, 14.4);
-	pen.fillStyle = "#f7f7f2";
-	pen.fillRect(-34, y - 6, 68, 12);
-	pen.fillStyle = "#1b4fa8";
-	pen.fillRect(-34, y - 6, 5.5, 12);
-	pen.fillRect(28.5, y - 6, 5.5, 12);
-	pen.fillStyle = "#15181c";
-	pen.font = '800 10.5px "Nunito Variable", system-ui, sans-serif';
-	pen.textAlign = "center";
-	pen.textBaseline = "middle";
-	pen.fillText("CÉDRIC", 0, y + 0.8);
-}
-
-/** Une poignée de porte et le creux derrière. */
-export function handle(pen: Pen, x: number, y: number) {
-	pen.fillStyle = "rgb(0 0 20 / 30%)";
-	pen.beginPath();
-	pen.ellipse(x + 13, y, 8, 4.6, 0, 0, Math.PI * 2);
-	pen.fill();
-	line(
-		pen,
-		[
-			[x, y - 0.5],
-			[x + 26, y - 0.5],
-		],
-		"rgb(255 255 255 / 45%)",
-		3.4,
-	);
-	line(
-		pen,
-		[
-			[x, y + 1],
-			[x + 26, y + 1],
-		],
-		"rgb(0 0 20 / 38%)",
-		1.2,
-	);
-}
-
-export const SEAM = "rgb(5 10 25 / 62%)";
 
 /** Ombres générales du flanc, de l'épaule au bas de caisse. */
 export function shadeSide(pen: Pen, shape: CarShape) {
-	pen.fillStyle = fade(
-		pen,
-		[0, 58],
-		[0, 162],
-		[
-			[0, "rgb(255 255 255 / 0%)"],
-			[0.08, "rgb(255 255 255 / 18%)"],
-			[0.18, "rgb(255 255 255 / 0%)"],
-			[0.3, "rgb(0 0 20 / 13%)"],
-			[0.6, "rgb(0 0 20 / 5%)"],
-			[0.78, "rgb(0 0 20 / 16%)"],
-			[1, "rgb(0 0 20 / 34%)"],
-		],
-	);
-	pen.fillRect(-10, 56, 620, 110);
 	const { front, rear } = shape.wheels;
-	pen.fillStyle = "rgb(8 12 20 / 78%)";
-	pen.fillRect(rear + 36, 156.5, front - rear - 72, 9);
+	const sill: Outline = [
+		[rear + 36, 156.5],
+		[front - 36, 156.5],
+		[front - 36, 166],
+		[rear + 36, 166],
+	];
+	if (pen.layer === "color") {
+		pen.ctx.fillStyle = fade(
+			pen,
+			[0, 58],
+			[0, 162],
+			[
+				[0, "rgb(255 255 255 / 0%)"],
+				[0.08, "rgb(255 255 255 / 16%)"],
+				[0.18, "rgb(255 255 255 / 0%)"],
+				[0.3, "rgb(0 0 20 / 13%)"],
+				[0.6, "rgb(0 0 20 / 4%)"],
+				[0.78, "rgb(0 0 20 / 16%)"],
+				[1, "rgb(0 0 20 / 36%)"],
+			],
+		);
+		pen.ctx.fillRect(-10, 56, 620, 110);
+	}
+	area(pen, sill, "#0d1116", "plastic", -0.3);
 }
 
 export function shadeEnd(pen: Pen, from: number) {
-	pen.fillStyle = fade(
+	if (pen.layer !== "color") return;
+	pen.ctx.fillStyle = fade(
 		pen,
 		[0, from],
 		[0, 164],
 		[
 			[0, "rgb(255 255 255 / 0%)"],
-			[0.12, "rgb(255 255 255 / 12%)"],
+			[0.12, "rgb(255 255 255 / 10%)"],
 			[0.3, "rgb(0 0 20 / 0%)"],
 			[0.65, "rgb(0 0 20 / 12%)"],
 			[1, "rgb(0 0 20 / 34%)"],
 		],
 	);
-	pen.fillRect(-130, from, 260, 170 - from);
+	pen.ctx.fillRect(-130, from, 260, 170 - from);
 }
 
-export const rearGlass = (pen: Pen) =>
-	fade(
-		pen,
-		[-40, 10],
-		[40, 56],
-		[
-			[0, "#3a4753"],
-			[0.45, "#55636f"],
-			[0.5, "#2c3640"],
-			[1, "#1b232b"],
-		],
-	);
-
-export function exhaust(
-	pen: Pen,
-	x: number,
-	y: number,
-	radius: number,
-	color: string,
-) {
-	for (const [r, fill] of [
-		[radius, color],
-		[radius * 0.7, "#07090b"],
-	] as const) {
-		pen.beginPath();
-		pen.arc(x, y, r, 0, Math.PI * 2);
-		pen.fillStyle = fill;
-		pen.fill();
+/** Creux derrière une poignée ; la poignée elle-même est en volume. */
+export function handleRecess(pen: Pen, x: number, y: number) {
+	for (const [grow, alpha] of [
+		[1.25, 18],
+		[1, 34],
+	]) {
+		const style = styleFor(pen, `rgb(0 0 20 / ${alpha}%)`, "plastic", 0);
+		if (!style) return;
+		pen.ctx.fillStyle = style;
+		pen.ctx.beginPath();
+		pen.ctx.ellipse(x, y, 9.5 * grow, 4.6 * grow, 0, 0, Math.PI * 2);
+		pen.ctx.fill();
 	}
 }
 
-/** Pare-brise et capot vus de dessus. base et sommet du pare-brise en abscisse. */
+/** Ailes : lèvre autour de la roue, puis découpe du passage. */
+export function arches(pen: Pen, shape: CarShape) {
+	const { ctx } = pen;
+	const { front, rear, axle, radius } = shape.wheels;
+	const arc = (x: number, r: number, color: string, width: number) => {
+		const style = styleFor(pen, color, "plastic", 0);
+		if (!style) return;
+		ctx.beginPath();
+		ctx.arc(x, axle, r, Math.PI * 1.02, Math.PI * 1.98);
+		ctx.strokeStyle = style;
+		ctx.lineWidth = width;
+		ctx.stroke();
+	};
+	for (const x of [rear, front]) {
+		arc(x, radius + 11, "rgb(255 255 255 / 15%)", 3);
+		arc(x, radius + 8, "rgb(0 0 20 / 18%)", 1.4);
+		arc(x, radius + 4.6, "rgb(0 0 15 / 50%)", 2.2);
+		if (pen.layer !== "color") continue;
+		ctx.save();
+		ctx.globalCompositeOperation = "destination-out";
+		ctx.beginPath();
+		ctx.arc(x, axle, radius + 3.4, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillRect(x - radius - 3.4, axle, (radius + 3.4) * 2, 40);
+		ctx.restore();
+	}
+}
+
+/** Pare-brise vu de dessus, avec essuie-glaces et rétroviseur intérieur. */
 export function windscreen(pen: Pen, top: number, base: number, wide: number) {
 	area(
 		pen,
@@ -228,9 +434,11 @@ export function windscreen(pen: Pen, top: number, base: number, wide: number) {
 			[top + 13, wide - 18],
 			[base - 4, wide],
 			[base + 1, wide - 12],
-			[base + 4, -5],
+			[base + 5, -5],
 		],
 		BLACK,
+		"gloss",
+		-0.2,
 	);
 	area(
 		pen,
@@ -238,22 +446,74 @@ export function windscreen(pen: Pen, top: number, base: number, wide: number) {
 			[top + 7, -5],
 			[top + 7, wide - 30],
 			[top + 16, wide - 23],
-			[base - 10, wide - 7],
-			[base - 5, wide - 18],
-			[base - 2, -5],
+			[base - 11, wide - 8],
+			[base - 6, wide - 19],
+			[base - 3, -5],
 		],
 		fade(
 			pen,
 			[top, 0],
 			[base, 40],
 			[
-				[0, "#4b5965"],
-				[0.4, "#5e6d79"],
-				[0.46, "#33404b"],
-				[1, "#222c35"],
+				[0, "#435260"],
+				[0.4, "#566673"],
+				[0.46, "#2b3741"],
+				[1, "#1a222a"],
 			],
 		),
+		"glass",
+		-0.1,
 	);
+	area(
+		pen,
+		[
+			[top + 7, -5],
+			[top + 7, 9],
+			[top + 20, 6],
+			[top + 22, -5],
+		],
+		"#0b0e12",
+		"plastic",
+		0.1,
+	);
+	line(
+		pen,
+		[
+			[base - 5, 6],
+			[base - 14, 58],
+		],
+		"#07090b",
+		1.7,
+		"plastic",
+		0.8,
+	);
+	line(
+		pen,
+		[
+			[base - 3, wide - 16],
+			[base - 9, 34],
+		],
+		"#07090b",
+		1.7,
+		"plastic",
+		0.8,
+	);
+}
+
+/** Essuie-glace arrière. */
+export function rearWiper(pen: Pen, y: number) {
+	line(
+		pen,
+		[
+			[0, y],
+			[30, y - 5],
+		],
+		"#07090b",
+		2.2,
+		"plastic",
+		0.8,
+	);
+	disc(pen, 0, y, 2.6, "#07090b", "plastic", 0.8);
 }
 
 export type View = keyof typeof REGIONS;
@@ -263,42 +523,49 @@ export function atlas(
 	shape: CarShape,
 	size: number,
 	background: string,
+	layer: Layer,
 	draw: (pen: Pen, view: View) => void,
 ) {
 	const canvas = document.createElement("canvas");
 	canvas.width = size;
 	canvas.height = size;
-	const pen = canvas.getContext("2d");
-	if (pen) {
-		pen.scale(size / ATLAS.size, size / ATLAS.size);
-		pen.fillStyle = background;
-		pen.fillRect(0, 0, ATLAS.size, ATLAS.size);
-		pen.lineJoin = "round";
-		pen.lineCap = "round";
+	const ctx = canvas.getContext("2d");
+	if (ctx) {
+		const pen: Pen = { ctx, layer };
+		const [rough, metal] = FINISH.paint;
+		ctx.scale(size / ATLAS.size, size / ATLAS.size);
+		ctx.fillStyle = {
+			color: background,
+			surface: `rgb(0 ${Math.round(rough * 255)} ${Math.round(metal * 255)})`,
+			bump: "rgb(128 128 128)",
+		}[layer];
+		ctx.fillRect(0, 0, ATLAS.size, ATLAS.size);
+		ctx.lineJoin = "round";
+		ctx.lineCap = "round";
 		const zoom = ATLAS.perMeter / shape.scale;
 		const ground = shape.ground - ATLAS.height * shape.scale;
 		const rows = ATLAS.height * ATLAS.perMeter;
 		for (const [name, { x, y }] of Object.entries(REGIONS)) {
 			const view = name as View;
 			const half = view === "front" || view === "rear";
-			pen.save();
-			pen.beginPath();
-			pen.rect(x, y, half ? 1024 : ATLAS.size, rows);
-			pen.clip();
-			pen.translate(half ? x + 512 : x, view === "top" ? y + 6 : y);
-			pen.scale(zoom, zoom);
-			if (half) pen.translate(0, -ground);
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(x, y, half ? 1024 : ATLAS.size, rows);
+			ctx.clip();
+			ctx.translate(half ? x + 512 : x, view === "top" ? y + 6 : y);
+			ctx.scale(zoom, zoom);
+			if (half) ctx.translate(0, -ground);
 			else
-				pen.translate(
+				ctx.translate(
 					(ATLAS.length / 2) * shape.scale - shape.middle,
 					view === "top" ? 0 : -ground,
 				);
 			draw(pen, view);
-			pen.restore();
+			ctx.restore();
 		}
 	}
 	const texture = new CanvasTexture(canvas);
-	texture.colorSpace = SRGBColorSpace;
+	texture.colorSpace = layer === "color" ? SRGBColorSpace : NoColorSpace;
 	texture.anisotropy = 8;
 	return texture;
 }
