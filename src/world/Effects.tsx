@@ -99,6 +99,12 @@ export default function Effects({
 		});
 		// Seuil au-dessus de 1 : seuls le soleil, ses reflets et les lampes débordent.
 		const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.3, 0.5, 1.2);
+		// Un reflet du soleil sur la carrosserie brille, mais n'éblouit pas.
+		const { materialHighPassFilter: highlights } = bloom;
+		highlights.fragmentShader = highlights.fragmentShader.replace(
+			"texture2D( tDiffuse, vUv )",
+			"min( texture2D( tDiffuse, vUv ), vec4( 3.2 ) )",
+		);
 		const material = new ShaderMaterial({
 			vertexShader,
 			fragmentShader,

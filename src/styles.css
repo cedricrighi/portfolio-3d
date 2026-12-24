@@ -561,6 +561,18 @@ kbd {
 	}
 }
 
+/* Fenêtre basse : les instruments laissent voir la route. */
+@media (height <= 640px) {
+	.hud:not([data-touch]) .gauge,
+	.hud:not([data-touch]) .minimap {
+		width: 168px;
+	}
+
+	.gauge-speed span {
+		font-size: 2.7rem;
+	}
+}
+
 /* ——— Commandes tactiles ——— */
 
 .touch {

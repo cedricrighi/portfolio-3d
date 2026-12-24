@@ -35,6 +35,8 @@ export interface Sample {
 	at: number;
 	/** Position dans la liste de sa route, et suivant. */
 	index: number;
+	/** Près d'un carrefour : les points de la route qui passe au-dessus. */
+	joins?: Sample[];
 	bridge: boolean;
 	tunnel: boolean;
 }
@@ -107,39 +109,44 @@ export const nextSample = (sample: Sample, step = 1) => {
 };
 
 /** Aux carrefours, la petite route se cale sur la hauteur de la grande. */
-for (const [id, samples] of SAMPLES) {
-	if (samples[0].road.curve.closed) continue;
-	for (const list of [samples, [...samples].reverse()]) {
-		const others = everySample.filter(
-			({ road }) => road.id !== id && road.lift > samples[0].road.lift,
-		);
-		const nearest = (to: Sample) =>
-			others.reduce((a, b) =>
-				Math.hypot(b.x - to.x, b.z - to.z) < Math.hypot(a.x - to.x, a.z - to.z)
+for (const small of SAMPLES.values()) {
+	if (small[0].road.curve.closed) continue;
+	for (const big of SAMPLES.values()) {
+		const host = big[0].road;
+		if (host.lift <= small[0].road.lift) continue;
+		const half = host.width / 2;
+		const beside = small.map((sample) => {
+			const near = big.reduce((a, b) =>
+				Math.hypot(b.x - sample.x, b.z - sample.z) <
+				Math.hypot(a.x - sample.x, a.z - sample.z)
 					? b
 					: a,
 			);
-		const host = nearest(list[0]);
-		if (Math.hypot(host.x - list[0].x, host.z - list[0].z) > 4) continue;
-		for (const sample of list.slice(0, 18)) {
-			const beside = nearest(sample);
-			if (beside.road !== host.road) break;
 			const offset =
-				(sample.x - beside.x) * beside.dz - (sample.z - beside.z) * beside.dx;
-			const half = beside.road.width / 2;
-			const share = smoothstep(9, 1.5, Math.abs(offset) - half);
-			const level = beside.y + beside.bank * clamp(offset, -half, half);
+				(sample.x - near.x) * near.dz - (sample.z - near.z) * near.dx;
+			const away = Math.hypot(sample.x - near.x, sample.z - near.z);
+			return { near, offset, away };
+		});
+		const crosses = small.filter(
+			({ y }, i) => beside[i].away < half && Math.abs(beside[i].near.y - y) < 2,
+		);
+		for (const sample of small) {
+			// Seulement là où les deux routes se touchent vraiment.
+			const reach = Math.min(
+				...crosses.map(({ index }) => Math.abs(index - sample.index)),
+			);
+			if (reach > 16) continue;
+			sample.joins = big;
+			const { near, offset, away } = beside[sample.index];
+			const share = smoothstep(9, 1.5, away - half) * smoothstep(16, 6, reach);
+			const level = near.y + near.bank * clamp(offset, -half, half);
 			sample.y = lerp(sample.y, level, share);
 			// Et elle en prend la pente, pour s'y fondre sans arête.
-			const ahead = nextSample(beside);
-			const rise = ahead === beside ? 0 : (ahead.y - beside.y) / SPACING;
-			const along = beside.dx * sample.dz - beside.dz * sample.dx;
-			const facing = beside.dz * sample.dz + beside.dx * sample.dx;
-			sample.bank = lerp(
-				sample.bank,
-				rise * along + beside.bank * facing,
-				share,
-			);
+			const ahead = nextSample(near);
+			const rise = ahead === near ? 0 : (ahead.y - near.y) / SPACING;
+			const along = near.dx * sample.dz - near.dz * sample.dx;
+			const facing = near.dz * sample.dz + near.dx * sample.dx;
+			sample.bank = lerp(sample.bank, rise * along + near.bank * facing, share);
 		}
 	}
 }

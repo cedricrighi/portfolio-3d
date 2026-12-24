@@ -271,7 +271,7 @@ export default function CarModel({
 						bumpMap={fixed.bump}
 						bumpScale={1.1}
 						clearcoat={0.45}
-						clearcoatRoughness={0.04}
+						clearcoatRoughness={0.1}
 						emissive="#ffffff"
 						emissiveMap={fixed.brakes}
 						emissiveIntensity={0}
@@ -281,7 +281,8 @@ export default function CarModel({
 				<mesh geometry={liningOf(spec)}>
 					<meshLambertMaterial
 						map={paint}
-						color="#14171a"
+						color="#1b1f23"
+						emissive="#2b3036"
 						alphaTest={0.5}
 						side={1}
 					/>
@@ -293,7 +294,7 @@ export default function CarModel({
 						map={fixed.glass}
 						transparent
 						depthWrite={false}
-						roughness={0.03}
+						roughness={0.07}
 						metalness={0.1}
 						envMap={reflections}
 						envMapIntensity={0.9}

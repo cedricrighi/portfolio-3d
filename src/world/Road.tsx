@@ -2,7 +2,7 @@ import { CuboidCollider, RigidBody } from "@react-three/rapier";
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color } from "three";
 import { Triangles, type Vec3, asphalt, cobbles, grain } from "./geometry";
-import { ROADS, type Road, type Surface } from "./layout";
+import { PADDOCK, ROADS, type Road, type Surface } from "./layout";
 import { clamp, noise } from "./noise";
 import { BRICK, WHITE } from "./palette";
 import { SAMPLES, type Sample, nextSample, terrainAt } from "./terrain";
@@ -60,6 +60,29 @@ function along(
 		);
 }
 
+const inPaddock = (x: number, z: number) =>
+	Math.abs(x - PADDOCK.x) < PADDOCK.width / 2 &&
+	Math.abs(z - PADDOCK.z - 3) < PADDOCK.depth / 2 + 7;
+
+/**
+ * Hauteur à ne pas dépasser : sous la grande route d'un carrefour, ou sous le
+ * bitume du paddock. Le bord de l'autre surface fait alors une coupe nette.
+ */
+function coverAt({ joins }: Sample, x: number, z: number) {
+	if (inPaddock(x, z)) return -0.03;
+	if (!joins) return Number.POSITIVE_INFINITY;
+	const near = joins.reduce((a, b) =>
+		Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a,
+	);
+	const offset = (x - near.x) * near.dz - (z - near.z) * near.dx;
+	if (
+		Math.abs(offset) > near.road.width / 2 ||
+		Math.hypot(x - near.x, z - near.z) > near.road.width / 2 + 0.5
+	)
+		return Number.POSITIVE_INFINITY;
+	return near.y + near.bank * offset + near.road.lift - 0.06;
+}
+
 /** Chaussées, avec des couleurs qui varient et la gomme laissée par les pneus. */
 function pavement(cobble: boolean) {
 	const positions: number[] = [];
@@ -75,7 +98,8 @@ function pavement(cobble: boolean) {
 		const soft = road.surface === "dirt";
 		for (const sample of samples)
 			for (const lane of LANES) {
-				const [x, y, z] = across(sample, lane * half);
+				const [x, top, z] = across(sample, lane * half);
+				const y = Math.min(top, coverAt(sample, x, z));
 				positions.push(x, y, z);
 				base.set(PAVING[road.surface]);
 				// Plaques de bitume plus claires ou plus sombres, par longues zones.
@@ -128,6 +152,7 @@ function banks() {
 		const half = road.width / 2;
 		along(road, 2, (from, to) => {
 			if (from.tunnel || from.bridge || to.bridge) return;
+			if (inPaddock(to.x, to.z) || inPaddock(from.x, from.z)) return;
 			for (const side of [-1, 1]) {
 				const foot = (sample: Sample): Vec3 => {
 					const [x, y, z] = across(sample, side * (half + 0.75));
