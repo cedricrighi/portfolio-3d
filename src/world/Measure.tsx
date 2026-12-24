@@ -56,7 +56,9 @@ export default function Measure({ ready }: { ready: boolean }) {
 		const pixel = new Uint8Array(4);
 
 		const cost = async () => {
-			const COUNT = 40;
+			// Par petits lots, avec une pause entre chacun : la médiane écarte les
+			// à-coups, et un lot compense les chronomètres arrondis de Safari.
+			const [BATCHES, COUNT] = [9, 6];
 			setFrameloop("never");
 			let clock = performance.now();
 			const render = () => {
@@ -73,15 +75,21 @@ export default function Measure({ ready }: { ready: boolean }) {
 					context.UNSIGNED_BYTE,
 					pixel,
 				);
-			render();
-			read();
-			const start = performance.now();
-			for (let i = 0; i < COUNT; i++) {
+			const batches: number[] = [];
+			for (let batch = 0; batch < BATCHES; batch++) {
+				await wait(30);
 				render();
-				// Lire un pixel oblige la carte graphique à finir l'image.
 				read();
+				const start = performance.now();
+				for (let i = 0; i < COUNT; i++) {
+					render();
+					// Lire un pixel oblige la carte graphique à finir l'image.
+					read();
+				}
+				batches.push((performance.now() - start) / COUNT);
 			}
-			const spent = (performance.now() - start) / COUNT;
+			batches.sort((a, b) => a - b);
+			const spent = batches[Math.floor(BATCHES / 2)];
 			setFrameloop("always");
 			await wait(100);
 			return spent;
