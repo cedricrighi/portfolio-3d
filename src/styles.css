@@ -1556,3 +1556,9 @@ h3 {
 		transition: none;
 	}
 }
+
+@media (width <= 340px) {
+	.hud[data-touch] .gauge-gear {
+		display: none;
+	}
+}
