@@ -12,6 +12,7 @@ import {
 } from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { daylight } from "./light";
 import { EXPOSURE } from "./palette";
 
 const vertexShader = /* glsl */ `
@@ -152,6 +153,7 @@ export default function Effects({
 		gl.setRenderTarget(target);
 		gl.render(scene, camera);
 		bloom.render(gl, target, target, delta, false);
+		material.uniforms.toneMappingExposure.value = daylight.exposure;
 		material.uniforms.unproject.value.copy(camera.projectionMatrixInverse);
 		gl.setRenderTarget(null);
 		quad.render(gl);

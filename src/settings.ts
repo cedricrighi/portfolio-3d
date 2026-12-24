@@ -22,6 +22,9 @@ export interface Settings {
 	gauge: boolean;
 	volume: number;
 	calm: boolean;
+	/** Heure affichée ; "cycle" fait défiler la journée. */
+	time: "golden" | "day" | "night" | "cycle";
+	weather: "clear" | "changing" | "rain";
 }
 
 export interface Profile {
@@ -106,6 +109,8 @@ export const defaultSettings = (): Settings => ({
 	gauge: true,
 	volume: 0.7,
 	calm: prefersCalm,
+	time: "golden",
+	weather: "clear",
 });
 
 const STORAGE_KEY = "reglages";
@@ -120,6 +125,10 @@ function load(): Settings {
 				Object.assign(settings, { [key]: saved[key] });
 		if (settings.quality !== "auto" && !(settings.quality in PROFILES))
 			settings.quality = "auto";
+		if (!["golden", "day", "night", "cycle"].includes(settings.time))
+			settings.time = "golden";
+		if (!["clear", "changing", "rain"].includes(settings.weather))
+			settings.weather = "clear";
 	} catch {
 		// Stockage bloqué ou illisible : réglages de départ.
 	}

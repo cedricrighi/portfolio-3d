@@ -13,8 +13,9 @@ import {
 } from "three";
 import { grid, swell } from "./geometry";
 import { coastRadius } from "./layout";
+import { shared } from "./light";
 import { clamp } from "./noise";
-import { SEA, SKY, SUN, SUNLIGHT } from "./palette";
+import { SEA } from "./palette";
 import { CELL, GRID, SEA_LEVEL, heights } from "./terrain";
 
 const vertexShader = /* glsl */ `
@@ -36,7 +37,9 @@ const fragmentShader = /* glsl */ `
 uniform sampler2D swell;
 uniform sampler2D relief;
 uniform vec4 area;
-uniform vec3 near, shallow, deep, sky, sunlight, sun;
+uniform vec3 near, shallow, deep, low, sunlight;
+uniform vec4 ambiance;
+uniform vec2 level;
 uniform float time;
 varying vec3 vWorld;
 varying float vShore;
@@ -54,18 +57,20 @@ void main() {
 	float offshore = smoothstep(6.0, 62.0, vShore);
 	vec3 color = mix(near, shallow, smoothstep(0.1, 2.3, depth));
 	color = mix(color, deep, offshore);
-	color *= 0.84 + 0.32 * a;
+	color *= (0.84 + 0.32 * a) * mix(level.x, 1.0, 0.04);
 
 	float grazing = 0.03 + 0.97 * pow(1.0 - max(dot(view, normal), 0.0), 5.0);
-	color = mix(color, sky, grazing * 0.72);
-	float glint = pow(max(dot(reflect(-sun, normal), view), 0.0), 110.0);
-	color += sunlight * glint * 2.6;
+	color = mix(color, low, grazing * 0.72);
+	float glint = pow(max(dot(reflect(-fogSun, normal), view), 0.0), 110.0);
+	color += sunlight * glint * mix(2.6, 0.9, ambiance.w) * (1.0 - level.y);
+	// Les gouttes piquent la surface.
+	color += level.x * 0.12 * ambiance.z * smoothstep(0.72, 0.8, texture2D(swell, at * 0.9 + time * 0.9).r);
 
 	// L'écume va et vient là où l'eau est la plus fine.
 	float edge = 0.34 + sin(time * 0.7 + a * 6.0) * 0.1 + (b - 0.5) * 0.4;
 	float foam = smoothstep(edge, edge - 0.16, depth) * 0.75;
 	foam += smoothstep(0.13, 0.0, abs(depth - edge - 0.42)) * smoothstep(0.44, 0.68, b) * 0.5;
-	color = mix(color, vec3(0.88, 0.88, 0.84), min(foam, 0.85) * (1.0 - offshore));
+	color = mix(color, vec3(0.88, 0.88, 0.84) * mix(level.x, 1.0, 0.05), min(foam, 0.85) * (1.0 - offshore));
 	gl_FragColor = vec4(color, 1.0);
 	#include <fog_fragment>
 	#include <tonemapping_fragment>
@@ -117,9 +122,6 @@ export default function Sea() {
 					near: { value: new Color(SEA.shore) },
 					shallow: { value: new Color(SEA.shallow) },
 					deep: { value: new Color(SEA.deep) },
-					sky: { value: new Color(SKY.low) },
-					sunlight: { value: new Color(SUNLIGHT) },
-					sun: { value: SUN.clone().normalize() },
 					area: {
 						value: new Vector4(
 							GRID.left - CELL / 2,
@@ -136,6 +138,7 @@ export default function Sea() {
 			fog: true,
 			side: 2,
 		});
+		Object.assign(sea.uniforms, shared);
 		sea.uniforms.swell = { value: swell };
 		sea.uniforms.relief = { value: reliefTexture() };
 		return sea;

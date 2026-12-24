@@ -1,7 +1,15 @@
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useMemo, useRef } from "react";
-import { type DirectionalLight, type Group, Object3D, Vector3 } from "three";
-import { SUN, SUNLIGHT } from "./palette";
+import {
+	type DirectionalLight,
+	type Group,
+	type HemisphereLight,
+	Object3D,
+	Vector3,
+} from "three";
+import { useDaylight } from "./Daylight";
+import { daylight } from "./light";
+import { SUNLIGHT } from "./palette";
 
 const position = new Vector3();
 
@@ -13,6 +21,16 @@ export default function Sun({
 	const light = useRef<DirectionalLight>(null);
 	const target = useMemo(() => new Object3D(), []);
 
+	const ambient = useRef<HemisphereLight>(null);
+	useDaylight(() => {
+		light.current?.color.copy(daylight.color);
+		if (light.current) light.current.intensity = daylight.intensity;
+		if (!ambient.current) return;
+		ambient.current.color.copy(daylight.ambient.sky);
+		ambient.current.groundColor.copy(daylight.ambient.ground);
+		ambient.current.intensity = daylight.ambient.intensity;
+	});
+
 	useFrame(() => {
 		if (!car.current || !light.current) return;
 		car.current.getWorldPosition(position);
@@ -23,12 +41,14 @@ export default function Sun({
 			Math.round(position.z / 2) * 2,
 		);
 		target.position.copy(position);
-		light.current.position.copy(position).add(SUN);
+		light.current.position
+			.copy(position)
+			.addScaledVector(daylight.direction, 56);
 	});
 
 	return (
 		<>
-			<hemisphereLight args={["#b9d3ea", "#b39a72", 2.05]} />
+			<hemisphereLight ref={ambient} args={["#b9d3ea", "#b39a72", 2.05]} />
 			<primitive object={target} />
 			<directionalLight
 				ref={light}

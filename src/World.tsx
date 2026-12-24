@@ -20,12 +20,13 @@ import SecretsPanel from "./ui/SecretsPanel";
 import SectionContent from "./ui/SectionContent";
 import SettingsPanel from "./ui/SettingsPanel";
 import Sheet from "./ui/Sheet";
+import Daylight from "./world/Daylight";
 import Effects from "./world/Effects";
 import FirstFrame from "./world/FirstFrame";
 import Island from "./world/Island";
 import SteadyFrames from "./world/SteadyFrames";
 import Sun from "./world/Sun";
-import "./world/atmosphere";
+import "./world/light";
 import { EXPOSURE, HAZE } from "./world/palette";
 
 const nextView = () => {
@@ -103,13 +104,14 @@ export default function World({ onLeave }: { onLeave: () => void }) {
 	return (
 		<div className="world" data-calm={calm || undefined}>
 			<Canvas
-				shadows="soft"
+				shadows="percentage"
 				dpr={[Math.min(1, graphics.dpr), graphics.dpr]}
 				gl={{ toneMappingExposure: EXPOSURE }}
 				camera={{ near: 0.5, far: 700, fov: 52 }}
 			>
 				<color attach="background" args={[HAZE]} />
 				<fog attach="fog" args={[HAZE, 40, 200 + 420 * graphics.distance]} />
+				<Daylight car={car} />
 				<SteadyFrames />
 				{graphics.bloom && (
 					<Effects occlusion={graphics.occlusion} samples={graphics.samples} />

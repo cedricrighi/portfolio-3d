@@ -1,6 +1,14 @@
-import { useEffect, useMemo } from "react";
-import type { BufferGeometry, ColorRepresentation, Texture } from "three";
+import { useEffect, useMemo, useRef } from "react";
+import type {
+	BufferGeometry,
+	ColorRepresentation,
+	Mesh,
+	MeshBasicMaterial,
+	Texture,
+} from "three";
+import { useDaylight } from "./Daylight";
 import { Triangles, type Vec3 } from "./geometry";
+import { addLamp, shared } from "./light";
 
 /**
  * Assemble un lieu entier dans un seul maillage : murs, mobilier, garde-corps…
@@ -16,7 +24,8 @@ export class Builder {
 		return this;
 	}
 
-	private to([x, y, z]: Vec3): Vec3 {
+	/** Coordonnées dans l'île d'un point donné par rapport à la pose en cours. */
+	to([x, y, z]: Vec3): Vec3 {
 		const { place: p } = this;
 		return [p.x + x * p.cos + z * p.sin, p.y + y, p.z - x * p.sin + z * p.cos];
 	}
@@ -106,20 +115,42 @@ export function Built({
 	make,
 	map,
 	glow,
+	night,
 	castShadow = true,
 }: {
 	make: () => BufferGeometry;
 	map?: Texture;
 	/** Luminosité propre : au-dessus de 1, la pièce déborde dans le halo. */
 	glow?: ColorRepresentation | [number, number, number];
+	/** Vrai : éteint le jour, allumé la nuit. */
+	night?: boolean;
 	castShadow?: boolean;
 }) {
+	const light = useRef<MeshBasicMaterial>(null);
+	const mesh = useRef<Mesh>(null);
+	useDaylight(() => {
+		if (!night || !light.current || !mesh.current) return;
+		const power = shared.ambiance.value[0];
+		mesh.current.visible = power > 0.01;
+		light.current.opacity = power;
+	});
 	const geometry = useMemo(make, []);
 	useEffect(() => () => geometry.dispose(), [geometry]);
 	return (
-		<mesh geometry={geometry} castShadow={castShadow && !glow} receiveShadow>
+		<mesh
+			ref={mesh}
+			geometry={geometry}
+			castShadow={castShadow && !glow}
+			receiveShadow
+		>
 			{glow ? (
-				<meshBasicMaterial vertexColors color={glow} side={2} />
+				<meshBasicMaterial
+					ref={light}
+					vertexColors
+					color={glow}
+					side={2}
+					transparent={night}
+				/>
 			) : (
 				<meshLambertMaterial vertexColors map={map} side={2} />
 			)}
@@ -134,8 +165,10 @@ export function lamp(b: Builder, height = 4.6) {
 	b.box([0, height - 0.04, 0.42], [0.09, 0.07, 1], "#30373b");
 	b.box([0, height - 0.12, 0.86], [0.24, 0.1, 0.5], "#30373b");
 }
-export const lampGlow = (b: Builder, height = 4.6) =>
-	b.box([0, height - 0.15, 0.86], [0.18, 0.03, 0.42], "#ffe2b0");
+export const lampGlow = (b: Builder, height = 4.6) => {
+	addLamp(...b.to([0, height - 0.35, 0.86]), 14, 1.15);
+	return b.box([0, height - 0.15, 0.86], [0.18, 0.03, 0.42], "#ffe2b0");
+};
 
 export function bench(b: Builder) {
 	for (const x of [-0.75, 0.75])

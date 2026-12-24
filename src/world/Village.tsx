@@ -5,6 +5,8 @@ import { Builder, Built, bench, lamp, lampGlow } from "./Builder";
 import { PAINTS, type Parked } from "./ParkedCars";
 import { type Vec3, drawTexture, plaster } from "./geometry";
 import { VILLAGE } from "./layout";
+import { addLamp } from "./light";
+import { seededRandom } from "./noise";
 import { terrainAt } from "./terrain";
 
 // Le village borde sa rue pavée. Chaque élément est placé par sa distance le long
@@ -182,6 +184,56 @@ function roofs() {
 
 const GLASS = "#39464c";
 
+/** Emplacement des fenêtres, devant et derrière. */
+function windowsOf({ width, depth, shop }: House) {
+	const w = width / 2;
+	return [1, -1].flatMap((face): Vec3[] => {
+		const z = face * (depth / 2 + 0.01);
+		return [
+			...(shop && face === 1
+				? []
+				: [-w * 0.6, w * 0.6].map((x): Vec3 => [x, 1.05, z])),
+			...[-w * 0.6, w * 0.6].map((x): Vec3 => [x, 3.35, z]),
+			...(face === -1 ? [[0, 3.35, z] as Vec3] : []),
+		];
+	});
+}
+
+/** La nuit : des fenêtres éclairées, jamais toutes, et les vitrines. */
+function litWindows() {
+	const b = new Builder();
+	const random = seededRandom(12);
+	const pane = (x: number, y: number, z: number, w: number, h: number) => {
+		const out = z + Math.sign(z) * 0.055;
+		const tone = ["#ffcf8a", "#ffbd70", "#ffe0ac"][Math.floor(random() * 3)];
+		b.quad(
+			[x - w / 2, y, out],
+			[x + w / 2, y, out],
+			[x + w / 2, y + h, out],
+			[x - w / 2, y + h, out],
+			tone,
+		);
+	};
+	for (const house of HOUSES) {
+		const { x, z } = spot(house.along, house.across);
+		b.at(x, VILLAGE.y, z, facing(house.across));
+		for (const [wx, wy, wz] of windowsOf(house))
+			if (random() < 0.55) pane(wx, wy + 0.03, wz, 0.82, 1.19);
+		const front = house.depth / 2 + 0.03;
+		if (house.shop) {
+			for (const side of [-1, 1])
+				pane(side * house.width * 0.29, 0.55, front, house.width * 0.3, 1.6);
+			addLamp(...b.to([0, 2, front + 1.4]), 9, 0.7);
+		}
+		if (house.balcony && random() < 0.7) pane(0, 3.12, front, 0.9, 1.92);
+	}
+	const church = spot(5.6, 18.2);
+	b.at(church.x, VILLAGE.y, church.z, facing(1));
+	pane(0, 4.12, 4.73, 0.86, 1.06);
+	addLamp(...b.to([4.6, 13.2, 5.4]), 12, 0.9);
+	return b.build();
+}
+
 function facade(b: Builder, house: House) {
 	const { width, depth, height, wall, shutter, balcony, shop } = house;
 	const [w, d] = [width / 2, depth / 2];
@@ -198,7 +250,7 @@ function facade(b: Builder, house: House) {
 	b.box([w * 0.45, height + 0.5, -d * 0.35], [0.62, 1.7, 0.62], "#cbb897");
 	b.box([w * 0.45, height + 2.2, -d * 0.35], [0.76, 0.12, 0.76], "#a3644c");
 
-	const window = (x: number, y: number, z: number, tall = 1.25) => {
+	const window = ([x, y, z]: Vec3, tall = 1.25) => {
 		const out = Math.sign(z) * 0.03;
 		b.box([x, y, z], [0.86, tall, 0.1], GLASS);
 		b.box([x, y, z + out * 2], [0.05, tall, 0.06], "#e9e2d2");
@@ -210,14 +262,7 @@ function facade(b: Builder, house: House) {
 				shutter,
 			);
 	};
-	for (const face of [1, -1]) {
-		const z = face * (d + 0.01);
-		for (const x of [-w * 0.6, w * 0.6]) {
-			if (!(shop && face === 1)) window(x, 1.05, z);
-			window(x, 3.35, z);
-		}
-		if (face === -1) window(0, 3.35, z);
-	}
+	for (const at of windowsOf(house)) window(at);
 	// Porte, seuil et linteau.
 	b.box([0, 0, d + 0.02], [1.1, 2.15, 0.12], shutter);
 	b.box([0, -0.05, d + 0.25], [1.6, 0.14, 0.6], "#b7a588");
@@ -404,6 +449,7 @@ export default function Village() {
 		<>
 			<Built make={build} map={plaster} />
 			<Built make={glow} glow={[3.2, 2.7, 2]} />
+			<Built make={litWindows} glow={[1.5, 1.35, 1.1]} night />
 			<mesh geometry={roof} castShadow receiveShadow>
 				<meshLambertMaterial map={tiles} vertexColors side={2} />
 			</mesh>

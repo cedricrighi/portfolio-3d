@@ -17,6 +17,7 @@ import {
 	signTexture,
 } from "./geometry";
 import { PADDOCK, STANDS } from "./layout";
+import { addLamp } from "./light";
 import { CONCRETE, STEEL } from "./palette";
 
 const DEPTH = 6;
@@ -479,9 +480,11 @@ function structures() {
 /** Lumières : réglettes sous les toits, lampadaires. */
 function lights() {
 	const b = new Builder();
-	for (const { x, z, turn, width } of STANDS) {
+	for (const { id, x, z, turn, width } of STANDS) {
 		b.at(x, 0, z, turn);
 		b.box([0, 4.06, DEPTH / 2 + 0.9], [width + 0.6, 0.035, 0.07], "#ffe4b8");
+		for (const side of id === "noctalis" ? [-3.4, 3.4] : [0])
+			addLamp(...b.to([side, 3.6, DEPTH / 2 - 0.4]), 13, 1.1, [1, 0.8, 0.56]);
 		b.box([0, 4.0, -DEPTH / 2 + 0.55], [width - 0.6, 0.04, 0.08], "#ffe4b8");
 	}
 	for (const [x, z, turn] of LAMPS) lampGlow(b.at(x, 0, z, turn), 5.6);
